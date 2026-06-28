@@ -1,0 +1,910 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#1A1816">
+<title>備考追蹤</title>
+<style>
+:root{--bg:#1A1816;--card:#242018;--bd:#2E2A24;--tx:#F0EDE6;--mu:#6B6760;--dim:#3A3630;--accent:#185FA5;--danger:#E24B4A;--ok:#97C459;}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#0E0D0C;display:flex;justify-content:center;min-height:100dvh;font-family:-apple-system,'PingFang TC','Noto Sans TC',sans-serif;color:var(--tx)}
+.app{width:100%;max-width:430px;background:var(--bg);min-height:100dvh;display:flex;flex-direction:column;position:relative}
+.scr{flex:1;overflow-y:auto;scrollbar-width:none;display:flex;flex-direction:column;padding-bottom:72px}
+.scr::-webkit-scrollbar{display:none}
+
+/* Header / Home */
+.hdr{background:#F0EDE6;color:#1A1816;padding:22px 18px 16px;flex-shrink:0}
+.hdr-top{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:14px}
+.d-num{font-family:Georgia,serif;font-size:52px;font-weight:700;line-height:1;letter-spacing:-0.02em}
+.d-sub{font-size:10px;color:#8A8680;margin-top:3px}
+.pct-big{font-family:Georgia,serif;font-size:32px;font-weight:700;text-align:right}
+.pct-lb{font-size:10px;color:#8A8680;text-align:right}
+.bars{display:flex;gap:3px}
+.bar-w{flex:1}
+.bar-lb{font-size:9px;color:#8A8680;margin-bottom:3px;display:flex;justify-content:space-between}
+.bar-bg{height:5px;background:#DDD9D0;border-radius:2px;overflow:hidden}
+.bar-f{height:100%;border-radius:2px;transition:width .4s}
+.bar-stat{font-size:8px;color:#8A8680;margin-top:2px}
+
+/* Cards */
+.card{margin:10px 14px 0;background:var(--card);border-radius:12px;padding:12px 14px;border:.5px solid var(--bd)}
+.card-title{font-size:10px;color:var(--mu);letter-spacing:.05em;text-transform:uppercase;margin-bottom:8px}
+
+/* Tabs */
+.tabs{display:flex;gap:6px;padding:12px 14px 4px;flex-shrink:0;overflow-x:auto;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tab{flex:1;min-width:72px;padding:8px 4px;border-radius:10px;border:1px solid var(--bd);background:transparent;color:var(--mu);font-size:11px;font-weight:500;cursor:pointer;text-align:center;transition:all .15s;white-space:nowrap}
+.tab span{display:block;font-size:9px;margin-top:2px}
+
+/* AI */
+.ai-msg{font-size:12.5px;color:#D6D2CB;line-height:1.55;white-space:pre-wrap}
+.ai-btn{margin-top:10px;width:100%;padding:9px;border-radius:9px;border:.5px solid var(--bd);background:var(--dim);color:var(--tx);font-size:12px;font-weight:500;cursor:pointer}
+.ai-btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+
+/* Goals */
+.goal-subj{padding:10px 0}
+.goal-subj-name{font-size:11px;color:var(--mu);letter-spacing:.05em;text-transform:uppercase;margin-bottom:8px;font-weight:600}
+.goal-phases{display:flex;gap:5px}
+.gphase{flex:1;background:var(--dim);border-radius:8px;padding:8px;text-align:center;cursor:pointer;transition:background .15s}
+.gphase:active{background:#4A4540}
+.gphase-label{font-size:10px;color:var(--mu);margin-bottom:3px}
+.gphase-date{font-size:12px;font-weight:500}
+.gphase-status{font-size:9px;margin-top:2px}
+.ok{color:var(--ok)}.late{color:var(--danger)}
+.divider{height:.5px;background:var(--bd);margin:8px 0}
+
+/* Summary ring */
+.summary{margin:8px 14px;background:var(--card);border-radius:12px;padding:12px 14px;display:flex;justify-content:space-between;align-items:center;border:.5px solid var(--bd)}
+.sum-name{font-size:14px;font-weight:500}
+.sum-stat{font-size:11px;color:var(--mu);margin-top:3px}
+.ring-box{position:relative;display:flex;align-items:center;justify-content:center}
+.ring-pct{position:absolute;font-size:10px;font-weight:500}
+
+/* Chapters */
+.chs{padding:0 14px 12px;display:flex;flex-direction:column;gap:6px}
+.ch{background:var(--card);border:.5px solid var(--bd);border-radius:11px;padding:10px 11px;display:flex;align-items:center;gap:8px}
+.ch-name{flex:1;font-size:12.5px;font-weight:500;color:#D6D2CB;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lvl{width:32px;height:30px;border-radius:7px;border:none;cursor:pointer;font-size:10px;font-weight:500;transition:background .15s}
+.del{width:28px;height:28px;border-radius:7px;border:none;background:transparent;color:var(--mu);cursor:pointer;font-size:16px;display:flex;align-items:center;justify-content:center}
+.del:hover{color:var(--danger)}
+.add-row{display:flex;gap:6px;margin-top:2px}
+.add-inp{flex:1;background:var(--card);border:.5px dashed var(--bd);border-radius:10px;padding:10px;color:var(--tx);font-size:12px;outline:none;font-family:inherit}
+.add-btn{padding:10px 14px;border-radius:10px;border:none;background:var(--accent);color:#fff;font-size:12px;font-weight:500;cursor:pointer;white-space:nowrap}
+
+/* Chat */
+.chat-wrap{display:flex;flex-direction:column;flex:1;min-height:0}
+.chat-msgs{flex:1;overflow-y:auto;padding:12px 14px;display:flex;flex-direction:column;gap:8px;scrollbar-width:none;min-height:300px}
+.chat-msgs::-webkit-scrollbar{display:none}
+.msg{max-width:84%;padding:9px 12px;border-radius:12px;font-size:12.5px;line-height:1.6;white-space:pre-wrap}
+.msg.ai{align-self:flex-start;background:var(--card);color:#D6D2CB;border:.5px solid var(--bd)}
+.msg.user{align-self:flex-end;background:var(--accent);color:#fff}
+.qbtns{display:flex;gap:6px;padding:0 14px 8px;overflow-x:auto;scrollbar-width:none;flex-shrink:0}
+.qbtns::-webkit-scrollbar{display:none}
+.qb{flex-shrink:0;font-size:11px;padding:7px 10px;border-radius:18px;border:.5px solid var(--bd);background:var(--card);color:#C0BBB3;cursor:pointer;white-space:nowrap}
+.inp-row{display:flex;gap:7px;padding:8px 14px 10px;border-top:.5px solid var(--bd);flex-shrink:0}
+.inp{flex:1;background:var(--card);border:.5px solid var(--dim);border-radius:9px;padding:10px 11px;color:var(--tx);font-size:13px;outline:none;font-family:inherit}
+.send{padding:10px 14px;border-radius:9px;border:none;background:var(--accent);color:#fff;font-size:13px;font-weight:500;cursor:pointer}
+
+/* Calendar */
+.cal-preview{font-size:12px;color:#D6D2CB;line-height:1.7;max-height:360px;overflow-y:auto;scrollbar-width:none}
+.cal-preview::-webkit-scrollbar{display:none}
+.cal-day{margin-bottom:10px;padding-bottom:10px;border-bottom:.5px solid var(--bd)}
+.cal-day:last-child{border-bottom:none}
+.cal-date{font-size:11px;color:var(--mu);margin-bottom:4px;font-weight:500}
+.cal-task{font-size:12px;padding:2px 0}
+.cal-task::before{content:'· ';color:var(--mu)}
+
+/* Bottom nav */
+.botbar{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:430px;display:flex;gap:4px;padding:8px 10px calc(8px + env(safe-area-inset-bottom));background:var(--bg);border-top:.5px solid var(--bd);z-index:10}
+.bbt{flex:1;padding:9px 2px;border-radius:10px;border:1px solid transparent;background:transparent;color:var(--mu);font-size:10px;font-weight:500;cursor:pointer;transition:all .15s;text-align:center;line-height:1.3}
+.bbt.on{border-color:var(--accent);color:var(--tx);background:rgba(24,95,165,.12)}
+
+/* Modal */
+.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:100;display:flex;align-items:flex-end;justify-content:center;padding:0 0 env(safe-area-inset-bottom)}
+.modal{width:100%;max-width:430px;background:var(--card);border-radius:16px 16px 0 0;padding:20px 18px 24px;border-top:.5px solid var(--bd);max-height:80dvh;overflow-y:auto;animation:slideUp .3s ease}
+@keyframes slideUp{from{transform:translateY(100%)}to{transform:translateY(0)}}
+.modal-title{font-size:15px;font-weight:600;margin-bottom:4px}
+.modal-sub{font-size:11px;color:var(--mu);margin-bottom:14px}
+.modal-body{font-size:13px;line-height:1.65;color:#D6D2CB;white-space:pre-wrap;margin-bottom:16px}
+.modal-close{width:100%;padding:12px;border-radius:10px;border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:500;cursor:pointer}
+
+.view{display:none;flex-direction:column;flex:1}
+.view.on{display:flex}
+
+.section-pad{padding:0 0 12px}
+.empty-hint{text-align:center;padding:40px 20px;color:var(--mu);font-size:13px}
+.msg.loading{opacity:.6;font-style:italic}
+.key-row{display:flex;gap:6px;margin-top:6px}
+.key-hint{font-size:10px;color:var(--mu);margin-top:6px;line-height:1.5}
+.key-status{font-size:11px;margin-top:6px}
+.key-ok{color:var(--ok)}.key-miss{color:var(--danger)}
+</style>
+</head>
+<body>
+<div class="app">
+<div class="scr" id="scr">
+
+<!-- 首頁 -->
+<div class="view on" id="view-home">
+  <div class="hdr">
+    <div class="hdr-top">
+      <div>
+        <div style="font-size:10px;color:#8A8680;letter-spacing:.1em;text-transform:uppercase;margin-bottom:4px">電機控制所 · 衝上岸</div>
+        <div class="d-num" id="d-num">D-???</div>
+        <div class="d-sub" id="d-sub">考試日</div>
+      </div>
+      <div>
+        <div class="pct-big" id="total-pct">0%</div>
+        <div class="pct-lb">整體完成</div>
+      </div>
+    </div>
+    <div class="bars" id="home-bars"></div>
+  </div>
+  <div class="card">
+    <div class="card-title">各科進度壓力表</div>
+    <div id="home-detail"></div>
+  </div>
+  <div class="card">
+    <div class="card-title">AI 教練快報</div>
+    <div class="ai-msg" id="home-ai">分析中…</div>
+    <button class="ai-btn" onclick="switchView('coach');doFullAnalysis()">完整分析進度</button>
+  </div>
+</div>
+
+<!-- 章節 -->
+<div class="view" id="view-chapters">
+  <div class="tabs" id="tabs"></div>
+  <div class="summary">
+    <div>
+      <div class="sum-name" id="sum-name">—</div>
+      <div class="sum-stat" id="sum-stat">看 0 · 讀 0 · 熟 0 / 0</div>
+    </div>
+    <div class="ring-box">
+      <svg width="46" height="46" style="transform:rotate(-90deg)">
+        <circle cx="23" cy="23" r="18" fill="none" stroke="#2E2A24" stroke-width="5"/>
+        <circle id="ring" cx="23" cy="23" r="18" fill="none" stroke="#993C1D" stroke-width="5" stroke-dasharray="113.1" stroke-dashoffset="113.1" stroke-linecap="round" style="transition:stroke-dashoffset .5s"/>
+      </svg>
+      <div class="ring-pct" id="ring-pct">0%</div>
+    </div>
+  </div>
+  <div class="chs" id="chs"></div>
+</div>
+
+<!-- 小目標 -->
+<div class="view" id="view-goals">
+  <div class="card" style="margin-top:14px">
+    <div class="card-title">Gemini API 設定</div>
+    <div class="key-row">
+      <input class="inp" id="gemini-key" type="password" placeholder="貼上 Gemini API Key…" style="flex:1">
+      <button class="add-btn" onclick="saveGeminiKey()">儲存</button>
+    </div>
+    <div class="key-hint">到 <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="color:var(--accent)">Google AI Studio</a> 取得免費 API Key，只存在本機瀏覽器。</div>
+    <div class="key-status" id="key-status"></div>
+  </div>
+  <div class="card">
+    <div class="card-title">考試日期</div>
+    <input type="date" id="exam-date-inp" class="inp" style="width:100%;margin-top:4px" onchange="setExamDate(this.value)">
+  </div>
+  <div class="card" id="goals-content"></div>
+  <div class="card">
+    <div class="card-title">落後分析</div>
+    <div class="ai-msg" id="goals-ai">—</div>
+  </div>
+</div>
+
+<!-- AI 教練 -->
+<div class="view" id="view-coach">
+  <div class="card" style="margin-top:14px">
+    <div class="card-title">進度分析</div>
+    <div class="ai-msg" id="coach-analysis">—</div>
+    <button class="ai-btn primary" id="analysis-btn" onclick="doFullAnalysis()">重新分析進度</button>
+  </div>
+  <div class="chat-wrap">
+    <div class="chat-msgs" id="chat-msgs">
+      <div class="msg ai">嗨！我已掃過你的進度，有什麼想問的？</div>
+    </div>
+    <div class="qbtns">
+      <button class="qb" onclick="quickAsk('每天要讀幾章才能追上？')">每天要讀幾章？</button>
+      <button class="qb" onclick="quickAsk('哪科最需要先衝？')">哪科最需要先衝？</button>
+      <button class="qb" onclick="quickAsk('幫我排行事曆計畫')">幫我排行事曆</button>
+      <button class="qb" onclick="quickAsk('整體進度評估')">整體進度評估</button>
+    </div>
+    <div class="inp-row">
+      <input class="inp" id="cin" placeholder="問備考教練…" onkeydown="if(event.key==='Enter')sendChat()">
+      <button class="send" onclick="sendChat()">送</button>
+    </div>
+  </div>
+</div>
+
+<!-- 行事曆 -->
+<div class="view" id="view-calendar">
+  <div class="card" style="margin-top:14px">
+    <div class="card-title">AI 讀書計畫</div>
+    <div class="ai-msg" id="cal-summary">按下生成，AI 會依小目標截止日與剩餘章節排定每日任務。</div>
+    <button class="ai-btn primary" onclick="generatePlan()" style="margin-top:10px">生成讀書計畫</button>
+    <button class="ai-btn" onclick="downloadICS()" id="ics-btn" style="margin-top:6px;display:none">📅 下載 .ics 匯入行事曆</button>
+  </div>
+  <div class="card">
+    <div class="card-title">計畫預覽</div>
+    <div class="cal-preview" id="cal-preview"><div class="empty-hint">尚未生成計畫</div></div>
+  </div>
+</div>
+
+</div>
+
+<div class="botbar">
+  <button class="bbt on" data-v="home" onclick="switchView('home')">首頁</button>
+  <button class="bbt" data-v="chapters" onclick="switchView('chapters')">章節</button>
+  <button class="bbt" data-v="goals" onclick="switchView('goals')">小目標</button>
+  <button class="bbt" data-v="coach" onclick="switchView('coach')">AI 教練</button>
+  <button class="bbt" data-v="calendar" onclick="switchView('calendar')">行事曆</button>
+</div>
+</div>
+
+<div class="modal-bg" id="modal" style="display:none" onclick="if(event.target===this)closeModal()">
+  <div class="modal">
+    <div class="modal-title">AI 教練提醒</div>
+    <div class="modal-sub" id="modal-sub">開啟時自動分析</div>
+    <div class="modal-body" id="modal-body"></div>
+    <button class="modal-close" onclick="closeModal()">知道了，開始讀書</button>
+  </div>
+</div>
+
+<script>
+const DEFAULT = {
+  examDate: '2027-02-01',
+  subjects: {
+    e: { label:'電子學', short:'電子', c:'#993C1D', chapters:[
+      'Ch1. 基本電路分析','Ch2. 半導體','Ch3. 二極體','Ch4. BJT 單級與多級放大器',
+      'Ch5. FET 單級與多級放大器','Ch6. 電流鏡與差動放大器','Ch7. 積體電路放大器',
+      'Ch8. 頻率響應','Ch9. Feedback','Ch10. Operational Amplifiers',
+      'Ch11. 運算放大器內部電路','Ch12. 輸出級','Ch13. Filter','Ch14. Signal Generators',
+      'Ch15. 數位積體電路','Ch16. 記憶體電路'
+    ]},
+    m: { label:'工程數學', short:'工數', c:'#185FA5', chapters:[
+      '第一章 一階 ODE','第二章 高階 ODE','第三章 級數解與特殊函數','第四章 Laplace 轉換',
+      '第五章 Bessel & Legendre','第六章 廣義 Fourier 級數','第七章 Fourier 分析',
+      '第八章 PDE 級數解法','第九章 d\'Alembert Solution'
+    ]},
+    l: { label:'線性代數', short:'線代', c:'#3B6D11', chapters:[
+      '第十章 矩陣之基本','第十一章 向量空間','第十二章 矩陣分析與應用',
+      '第十三章 特殊矩陣','第十四章 線性映射與基底變換'
+    ]},
+    c: { label:'自動控制', short:'自控', c:'#534AB7', chapters:[
+      'Ch0. 控制系統簡介','Ch1. 古典制學的數學基礎','Ch2. 系統描述','Ch3. 穩定度與靈敏度',
+      'Ch4. 時間響應分析','Ch5. 根軌跡','Ch6. 頻率響應分析','Ch7. 頻域穩定分析',
+      'Ch8. 設計與補償','Ch9. 現代控制-數學基礎','Ch10. 狀態空間表示法',
+      'Ch11. 穩定度、控制性與觀察性','Ch12. 狀態回授設計與觀察器','Ch13. 物理系統數學模式',
+      'Ch14. 數位控制','Ch15. 非線性系統線性化'
+    ]}
+  },
+  goals: {
+    e:[{p:'看完',d:'2026-07-15'},{p:'讀完',d:'2026-08-01'},{p:'熟透',d:'2026-11-01'}],
+    m:[{p:'看完',d:'2026-08-15'},{p:'讀完',d:'2026-09-01'},{p:'熟透',d:'2026-11-01'}],
+    l:[{p:'看完',d:'2026-09-15'},{p:'讀完',d:'2026-10-01'},{p:'熟透',d:'2026-11-01'}],
+    c:[{p:'看完',d:'2026-10-15'},{p:'讀完',d:'2026-11-01'},{p:'熟透',d:'2026-12-01'}]
+  }
+};
+
+const PHASE = { '看完':1, '讀完':2, '熟透':3 };
+const GEMINI_MODEL = 'gemini-2.0-flash';
+const SYSTEM_PROMPT = `你是嚴格但務實的考研備考教練，協助考生準備電機控制所考試。
+四科：電子學、工程數學、線性代數、自動控制。每章有三階段：看→讀→熟。
+回答用繁體中文，簡短有力，帶壓力感但不說教。具體給數字（每天幾章、剩幾天）。
+若落後要直接點出，並建議四科整體優先順序。`;
+
+let S, goals, prog, examDate, activeS = 'e', studyPlan = null, icsContent = null;
+let chatHistory = [];
+let geminiKey = '';
+
+function load() {
+  try {
+    const d = JSON.parse(localStorage.getItem('exam-tracker') || '{}');
+    S = d.subjects || JSON.parse(JSON.stringify(DEFAULT.subjects));
+    goals = d.goals || JSON.parse(JSON.stringify(DEFAULT.goals));
+    prog = d.prog || {};
+    examDate = d.examDate || DEFAULT.examDate;
+  } catch {
+    S = JSON.parse(JSON.stringify(DEFAULT.subjects));
+    goals = JSON.parse(JSON.stringify(DEFAULT.goals));
+    prog = {};
+    examDate = DEFAULT.examDate;
+  }
+  geminiKey = localStorage.getItem('gemini-api-key') || '';
+}
+
+function saveGeminiKey() {
+  const v = document.getElementById('gemini-key').value.trim();
+  if (!v) return;
+  geminiKey = v;
+  localStorage.setItem('gemini-api-key', v);
+  document.getElementById('gemini-key').value = '';
+  renderKeyStatus();
+  refreshGeminiBriefs();
+}
+
+function renderKeyStatus() {
+  const el = document.getElementById('key-status');
+  if (!el) return;
+  el.className = 'key-status ' + (geminiKey ? 'key-ok' : 'key-miss');
+  el.textContent = geminiKey ? '✓ 已設定 Gemini，AI 教練已啟用' : '尚未設定 API Key，目前使用本地分析';
+}
+
+function buildContext() {
+  const lines = [`考試日：${examDate}（${diffDays(examDate) >= 0 ? 'D-' + diffDays(examDate) : '已過期'}）`, `整體完成：${overall()}%`, ''];
+  Object.entries(S).forEach(([k, s]) => {
+    const st = getSt(k);
+    lines.push(`${s.label}（${st.t}章）：看${st.s} 讀${st.r} 熟${st.m}`);
+    (goals[k] || []).forEach(g => {
+      const done = phaseDone(k, g.p);
+      const rem = st.t - done;
+      const dd = diffDays(g.d);
+      lines.push(`  ${g.p} 截止 ${g.d}，剩${dd}天，未完成${rem}章`);
+    });
+  });
+  const { urgencies } = analyzeAll();
+  if (urgencies.length) {
+    lines.push('\n緊迫度排序：');
+    urgencies.slice(0, 6).forEach((u, i) => {
+      lines.push(`${i + 1}. ${u.label}${u.phase}：剩${u.rem}章/${Math.max(u.diff,1)}天，每天${u.perDay}章`);
+    });
+  }
+  return lines.join('\n');
+}
+
+async function callGemini(userText, opts = {}) {
+  if (!geminiKey) throw new Error('NO_KEY');
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(geminiKey)}`;
+  const contents = [];
+  if (opts.history) {
+    opts.history.forEach(m => {
+      contents.push({ role: m.role === 'user' ? 'user' : 'model', parts: [{ text: m.text }] });
+    });
+  }
+  contents.push({ role: 'user', parts: [{ text: userText }] });
+  const body = {
+    systemInstruction: { parts: [{ text: SYSTEM_PROMPT + '\n\n【目前進度】\n' + buildContext() }] },
+    contents,
+    generationConfig: { temperature: 0.7, maxOutputTokens: 1024 }
+  };
+  const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error?.message || `API 錯誤 ${res.status}`);
+  }
+  const data = await res.json();
+  const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
+  if (!text) throw new Error('AI 無回應');
+  return text.trim();
+}
+
+function addLoadingMsg() {
+  const d = document.createElement('div');
+  d.className = 'msg ai loading';
+  d.id = 'ai-loading';
+  d.textContent = '思考中…';
+  document.getElementById('chat-msgs').appendChild(d);
+  document.getElementById('chat-msgs').scrollTop = 99999;
+  return d;
+}
+
+function removeLoadingMsg() {
+  document.getElementById('ai-loading')?.remove();
+}
+
+async function refreshGeminiBriefs() {
+  if (!geminiKey) return;
+  try {
+    const brief = await callGemini('用 2-4 句話給今日備考提醒，若有落後直接說每天要讀幾章。');
+    document.getElementById('home-ai').textContent = brief;
+    document.getElementById('goals-ai').textContent = brief;
+  } catch {}
+}
+
+function save() {
+  try {
+    localStorage.setItem('exam-tracker', JSON.stringify({ subjects:S, goals, prog, examDate }));
+  } catch {}
+}
+
+function today() { return new Date().toISOString().slice(0,10); }
+
+function diffDays(d) {
+  return Math.ceil((new Date(d + 'T00:00:00') - new Date(today() + 'T00:00:00')) / 86400000);
+}
+
+function getLvl(k, i) {
+  const d = (prog[k] || {})[i] || {};
+  return d.m ? 3 : d.r ? 2 : d.s ? 1 : 0;
+}
+
+function setLvl(k, i, target) {
+  if (!prog[k]) prog[k] = {};
+  const cur = getLvl(k, i);
+  const next = cur === target ? target - 1 : target;
+  prog[k][i] = { s: next >= 1, r: next >= 2, m: next >= 3 };
+  save(); render();
+}
+
+function getSt(k) {
+  let s = 0, r = 0, m = 0;
+  S[k].chapters.forEach((_, i) => {
+    const l = getLvl(k, i);
+    if (l >= 1) s++;
+    if (l >= 2) r++;
+    if (l >= 3) m++;
+  });
+  return { s, r, m, t: S[k].chapters.length };
+}
+
+function overall() {
+  let tot = 0, done = 0;
+  Object.keys(S).forEach(k => {
+    const x = getSt(k);
+    tot += x.t * 3;
+    done += x.s + x.r + x.m;
+  });
+  return tot ? Math.round(done / tot * 100) : 0;
+}
+
+function phaseDone(k, phase) {
+  const st = getSt(k);
+  if (phase === '看完') return st.s;
+  if (phase === '讀完') return st.r;
+  return st.m;
+}
+
+function analyzeAll() {
+  const items = [];
+  const urgencies = [];
+
+  Object.entries(S).forEach(([k, s]) => {
+    const st = getSt(k);
+    (goals[k] || []).forEach(g => {
+      const diff = diffDays(g.d);
+      const done = phaseDone(k, g.p);
+      const rem = st.t - done;
+      if (rem <= 0) return;
+      const days = Math.max(diff, 1);
+      const perDay = Math.ceil(rem / days);
+      const urgency = rem / days;
+      urgencies.push({ k, short: s.short, label: s.label, phase: g.p, rem, diff, perDay, urgency, done, total: st.t });
+      if (diff <= 14 || diff < 0) {
+        items.push(diff < 0
+          ? `${s.short}「${g.p}」已超期 ${Math.abs(diff)} 天，剩 ${rem} 章 → 每天至少 ${perDay} 章`
+          : `${s.short}「${g.p}」剩 ${diff} 天、${rem} 章 → 每天至少 ${perDay} 章`);
+      }
+    });
+  });
+
+  urgencies.sort((a, b) => b.urgency - a.urgency);
+  const summary = items.length
+    ? items.join('\n')
+    : '所有小目標都在軌道上，繼續保持節奏！';
+
+  return { summary, urgencies, items };
+}
+
+function fullAnalysisText() {
+  const { urgencies } = analyzeAll();
+  const lines = ['📊 四科整體分析\n'];
+  Object.entries(S).forEach(([k, s]) => {
+    const st = getSt(k);
+    const pct = st.t ? Math.round((st.s + st.r + st.m) / (st.t * 3) * 100) : 0;
+    lines.push(`${s.label}：看 ${st.s} / 讀 ${st.r} / 熟 ${st.m}（共 ${st.t} 章，${pct}%）`);
+  });
+  if (urgencies.length) {
+    lines.push('\n🔥 優先順序（依緊迫度）：');
+    urgencies.slice(0, 6).forEach((u, i) => {
+      const tag = u.diff < 0 ? '⚠️ 落後' : u.diff <= 7 ? '⏰ 緊急' : '📌';
+      lines.push(`${i + 1}. ${tag} ${u.label}「${u.phase}」— 剩 ${u.rem} 章，每天 ${u.perDay} 章`);
+    });
+  } else {
+    lines.push('\n✅ 目前各科進度正常，維持現有節奏即可。');
+  }
+  const dLeft = diffDays(examDate);
+  lines.push(`\n距考試 D-${dLeft}，整體完成 ${overall()}%。`);
+  return lines.join('\n');
+}
+
+function renderCountdown() {
+  const d = diffDays(examDate);
+  document.getElementById('d-num').textContent = d >= 0 ? `D-${d}` : `D+${Math.abs(d)}`;
+  document.getElementById('d-sub').textContent = examDate.replace(/-/g, ' / ') + ' 考試日';
+  document.getElementById('exam-date-inp').value = examDate;
+}
+
+function renderHomeBars() {
+  const c = document.getElementById('home-bars');
+  c.innerHTML = '';
+  Object.entries(S).forEach(([k, s]) => {
+    const st = getSt(k);
+    const pct = st.t ? Math.round((st.s + st.r + st.m) / (st.t * 3) * 100) : 0;
+    c.innerHTML += `<div class="bar-w">
+      <div class="bar-lb"><span>${s.short}</span><span>${pct}%</span></div>
+      <div class="bar-bg"><div class="bar-f" style="background:${s.c};width:${pct}%"></div></div>
+      <div class="bar-stat">看${st.s} 讀${st.r} 熟${st.m} / ${st.t}章</div>
+    </div>`;
+  });
+  document.getElementById('total-pct').textContent = overall() + '%';
+}
+
+function renderHomeDetail() {
+  const c = document.getElementById('home-detail');
+  let html = '';
+  Object.entries(S).forEach(([k, s]) => {
+    const st = getSt(k);
+    const max = st.t * 3;
+    const done = st.s + st.r + st.m;
+    const gap = max - done;
+    html += `<div style="margin-bottom:10px">
+      <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px">
+        <span style="color:${s.c};font-weight:500">${s.label}</span>
+        <span style="color:var(--mu)">已完成 ${done}/${max}</span>
+      </div>
+      <div style="font-size:11px;color:#A09890">還差 ${gap} 個階段 · 看 ${st.t - st.s} · 讀 ${st.t - st.r} · 熟 ${st.t - st.m}</div>
+    </div>`;
+  });
+  c.innerHTML = html;
+}
+
+function renderTabs() {
+  const c = document.getElementById('tabs');
+  c.innerHTML = '';
+  Object.entries(S).forEach(([k, s]) => {
+    const st = getSt(k);
+    const pct = st.t ? Math.round((st.s + st.r + st.m) / (st.t * 3) * 100) : 0;
+    const on = k === activeS;
+    c.innerHTML += `<button class="tab" style="${on ? `border-color:${s.c};color:${s.c}` : ''}" onclick="activeS='${k}';renderChapters()">
+      ${s.short}<span style="color:${on ? s.c : 'var(--mu)'}">${pct}%</span></button>`;
+  });
+}
+
+function renderSummary() {
+  const s = S[activeS];
+  const st = getSt(activeS);
+  document.getElementById('sum-name').textContent = s.label;
+  document.getElementById('sum-stat').textContent = `看 ${st.s} · 讀 ${st.r} · 熟 ${st.m} / ${st.t}`;
+  const pct = st.t ? Math.round((st.s + st.r + st.m) / (st.t * 3) * 100) : 0;
+  document.getElementById('ring').style.stroke = s.c;
+  document.getElementById('ring').style.strokeDashoffset = 113.1 * (1 - pct / 100);
+  document.getElementById('ring-pct').textContent = pct + '%';
+}
+
+function renderChs() {
+  const c = document.getElementById('chs');
+  c.innerHTML = '';
+  const s = S[activeS];
+  s.chapters.forEach((name, i) => {
+    const lvl = getLvl(activeS, i);
+    const btn = (lbl, lv) => `<button class="lvl" style="background:${lvl >= lv ? s.c : '#2E2A24'};color:${lvl >= lv ? '#fff' : 'var(--mu)'}" onclick="setLvl('${activeS}',${i},${lv})">${lbl}</button>`;
+    c.innerHTML += `<div class="ch" style="${lvl === 3 ? `background:${s.c}18;border-color:${s.c}44` : ''}">
+      <div class="ch-name" style="color:${lvl > 0 ? 'var(--tx)' : 'var(--mu)'}">${name}</div>
+      <div style="display:flex;gap:4px">${btn('看',1)}${btn('讀',2)}${btn('熟',3)}</div>
+      <button class="del" onclick="deleteChapter('${activeS}',${i})" title="刪除">×</button>
+    </div>`;
+  });
+  c.innerHTML += `<div class="add-row">
+    <input class="add-inp" id="new-ch" placeholder="新增章節名稱…" onkeydown="if(event.key==='Enter')addChapter()">
+    <button class="add-btn" onclick="addChapter()">新增</button>
+  </div>`;
+}
+
+function addChapter() {
+  const inp = document.getElementById('new-ch');
+  const name = inp.value.trim();
+  if (!name) return;
+  S[activeS].chapters.push(name);
+  inp.value = '';
+  save(); render();
+}
+
+function deleteChapter(k, i) {
+  if (!confirm(`確定刪除「${S[k].chapters[i]}」？`)) return;
+  S[k].chapters.splice(i, 1);
+  if (prog[k]) {
+    const np = {};
+    Object.keys(prog[k]).forEach(idx => {
+      const n = +idx;
+      if (n < i) np[n] = prog[k][n];
+      else if (n > i) np[n - 1] = prog[k][n];
+    });
+    prog[k] = np;
+  }
+  save(); render();
+}
+
+function renderGoals() {
+  const c = document.getElementById('goals-content');
+  let html = '<div class="card-title" style="margin-bottom:4px">各科截止日（點擊可修改）</div>';
+  Object.entries(S).forEach(([k, s]) => {
+    const st = getSt(k);
+    html += `<div class="goal-subj">
+      <div class="goal-subj-name" style="color:${s.c}">${s.label}</div>
+      <div class="goal-phases">`;
+    (goals[k] || []).forEach((g, gi) => {
+      const diff = diffDays(g.d);
+      const done = phaseDone(k, g.p);
+      const finished = done >= st.t;
+      const onTrack = finished || diff >= 0;
+      const dateStr = g.d.slice(5).replace('-', '/');
+      html += `<div class="gphase" onclick="editGoalDate('${k}',${gi})">
+        <div class="gphase-label">${g.p}</div>
+        <div class="gphase-date" style="color:${onTrack ? s.c : 'var(--danger)'}">${dateStr}</div>
+        <div class="gphase-status ${onTrack ? 'ok' : 'late'}">${finished ? '完成' : onTrack ? `剩 ${diff} 天` : `超 ${Math.abs(diff)} 天`}</div>
+      </div>`;
+    });
+    html += `</div></div><div class="divider"></div>`;
+  });
+  c.innerHTML = html;
+  if (!geminiKey) document.getElementById('goals-ai').textContent = analyzeAll().summary;
+}
+
+function editGoalDate(k, gi) {
+  const cur = goals[k][gi].d;
+  const v = prompt(`設定「${S[k].label} · ${goals[k][gi].p}」截止日`, cur);
+  if (v && /^\d{4}-\d{2}-\d{2}$/.test(v)) {
+    goals[k][gi].d = v;
+    save(); render();
+  }
+}
+
+function setExamDate(v) {
+  if (v) { examDate = v; save(); render(); }
+}
+
+function renderAI() {
+  const text = analyzeAll().summary;
+  if (!geminiKey) {
+    document.getElementById('home-ai').textContent = text;
+    document.getElementById('coach-analysis').textContent = fullAnalysisText();
+  }
+  renderKeyStatus();
+}
+
+function switchView(v) {
+  document.querySelectorAll('.view').forEach(el => el.classList.remove('on'));
+  document.getElementById('view-' + v).classList.add('on');
+  document.querySelectorAll('.bbt').forEach(el => el.classList.toggle('on', el.dataset.v === v));
+}
+
+async function doFullAnalysis() {
+  const btn = document.getElementById('analysis-btn');
+  if (btn) { btn.disabled = true; btn.textContent = '分析中…'; }
+  addMsg('user', '完整分析我的進度');
+
+  if (geminiKey) {
+    addLoadingMsg();
+    try {
+      const text = await callGemini('請做完整的四科進度分析：各科現況、是否落後、每天至少要讀幾章、四科整體優先順序。用條列式，具體給數字。');
+      removeLoadingMsg();
+      document.getElementById('coach-analysis').textContent = text;
+      document.getElementById('home-ai').textContent = text.split('\n').slice(0, 3).join('\n');
+      addMsg('ai', text);
+      chatHistory.push({ role: 'user', text: '完整分析我的進度' }, { role: 'ai', text });
+    } catch (e) {
+      removeLoadingMsg();
+      const fallback = fullAnalysisText();
+      document.getElementById('coach-analysis').textContent = fallback;
+      addMsg('ai', e.message === 'NO_KEY' ? fallback : `Gemini 錯誤：${e.message}\n\n${fallback}`);
+    }
+  } else {
+    const text = fullAnalysisText();
+    document.getElementById('coach-analysis').textContent = text;
+    setTimeout(() => addMsg('ai', text + '\n\n💡 到小目標頁設定 Gemini API Key 可獲得更智能的分析'), 300);
+  }
+  if (btn) { btn.disabled = false; btn.textContent = '重新分析進度'; }
+}
+
+function addMsg(role, text) {
+  const d = document.createElement('div');
+  d.className = 'msg ' + role;
+  d.textContent = text;
+  document.getElementById('chat-msgs').appendChild(d);
+  document.getElementById('chat-msgs').scrollTop = 99999;
+}
+
+function chatReply(q) {
+  const { urgencies } = analyzeAll();
+  const ql = q.toLowerCase();
+
+  if (/每天|幾章|追上|落後/.test(q)) {
+    if (!urgencies.length) return '目前沒有落後項目，維持每天固定讀書節奏就好。';
+    const lines = urgencies.map(u =>
+      `${u.label}「${u.phase}」：剩 ${u.rem} 章 / ${Math.max(u.diff, 1)} 天 → 每天 ${u.perDay} 章`
+    );
+    const total = urgencies.reduce((s, u) => s + u.perDay, 0);
+    return `各科每日最低需求：\n\n${lines.join('\n')}\n\n四科加總約每天 ${total} 章（含不同階段）。建議優先做落後最嚴重的科目。`;
+  }
+
+  if (/哪科|先衝|優先/.test(q)) {
+    if (!urgencies.length) return '四科進度均衡，照計畫走即可。';
+    const top = urgencies.slice(0, 3);
+    return '依緊迫度排序：\n\n' + top.map((u, i) =>
+      `${i + 1}. ${u.label}「${u.phase}」— 每天至少 ${u.perDay} 章${u.diff < 0 ? '（已落後！）' : ''}`
+    ).join('\n');
+  }
+
+  if (/行事曆|排程|計畫/.test(q)) {
+    return '我已可以幫你排計畫！切到「行事曆」分頁，按「生成讀書計畫」後下載 .ics 檔，就能一鍵匯入手機行事曆。';
+  }
+
+  if (/整體|評估|進度/.test(q)) return fullAnalysisText();
+
+  return fullAnalysisText();
+}
+
+function quickAsk(t) {
+  addMsg('user', t);
+  replyChat(t);
+}
+
+async function replyChat(q) {
+  if (geminiKey) {
+    addLoadingMsg();
+    try {
+      const text = await callGemini(q, { history: chatHistory.slice(-10) });
+      removeLoadingMsg();
+      addMsg('ai', text);
+      chatHistory.push({ role: 'user', text: q }, { role: 'ai', text });
+    } catch (e) {
+      removeLoadingMsg();
+      addMsg('ai', e.message === 'NO_KEY' ? chatReply(q) : `Gemini 錯誤：${e.message}\n\n${chatReply(q)}`);
+    }
+  } else {
+    setTimeout(() => addMsg('ai', chatReply(q) + '\n\n💡 到小目標頁設定 Gemini API Key'), 300);
+  }
+}
+
+function sendChat() {
+  const v = document.getElementById('cin').value.trim();
+  if (!v) return;
+  addMsg('user', v);
+  document.getElementById('cin').value = '';
+  replyChat(v);
+}
+
+function generatePlan() {
+  studyPlan = {};
+  const start = new Date(today() + 'T00:00:00');
+
+  Object.entries(S).forEach(([k, s]) => {
+    (goals[k] || []).forEach(g => {
+      const lvl = PHASE[g.p];
+      const st = getSt(k);
+      const done = phaseDone(k, g.p);
+      const remaining = [];
+      s.chapters.forEach((name, i) => { if (getLvl(k, i) < lvl) remaining.push({ name, i }); });
+      if (!remaining.length) return;
+
+      const end = new Date(g.d + 'T00:00:00');
+      const days = Math.max(Math.ceil((end - start) / 86400000), 1);
+      const perDay = Math.ceil(remaining.length / days);
+      let idx = 0;
+      for (let d = 0; d < days && idx < remaining.length; d++) {
+        const date = new Date(start);
+        date.setDate(date.getDate() + d);
+        const ds = date.toISOString().slice(0, 10);
+        if (!studyPlan[ds]) studyPlan[ds] = [];
+        const batch = remaining.slice(idx, idx + perDay);
+        batch.forEach(ch => {
+          studyPlan[ds].push({ subject: s.short, phase: g.p, chapter: ch.name, color: s.c });
+        });
+        idx += perDay;
+      }
+    });
+  });
+
+  renderCalPreview();
+  icsContent = buildICS();
+  document.getElementById('ics-btn').style.display = 'block';
+  document.getElementById('cal-summary').textContent =
+    `已排定 ${Object.keys(studyPlan).length} 天的讀書任務，按下方按鈕下載 .ics 匯入手機行事曆。`;
+}
+
+function renderCalPreview() {
+  const c = document.getElementById('cal-preview');
+  if (!studyPlan || !Object.keys(studyPlan).length) {
+    c.innerHTML = '<div class="empty-hint">尚未生成計畫</div>';
+    return;
+  }
+  const dates = Object.keys(studyPlan).sort();
+  c.innerHTML = dates.slice(0, 30).map(ds => {
+    const tasks = studyPlan[ds].map(t =>
+      `<div class="cal-task" style="color:${t.color}">[${t.subject}] ${t.phase}：${t.chapter}</div>`
+    ).join('');
+    return `<div class="cal-day"><div class="cal-date">${ds.replace(/-/g,'/')}</div>${tasks}</div>`;
+  }).join('') + (dates.length > 30 ? `<div class="empty-hint">…還有 ${dates.length - 30} 天</div>` : '');
+}
+
+function buildICS() {
+  const lines = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//ExamTracker//ZH//EN',
+    'CALSCALE:GREGORIAN',
+    'METHOD:PUBLISH',
+    'X-WR-CALNAME:備考讀書計畫'
+  ];
+  let uid = 0;
+  Object.entries(studyPlan || {}).sort().forEach(([ds, tasks]) => {
+    tasks.forEach(t => {
+      const dt = ds.replace(/-/g, '');
+      const summary = `[${t.subject}] ${t.phase} ${t.chapter}`;
+      lines.push('BEGIN:VEVENT');
+      lines.push(`UID:exam-${uid++}@tracker`);
+      lines.push(`DTSTART;VALUE=DATE:${dt}`);
+      lines.push(`DTEND;VALUE=DATE:${dt}`);
+      lines.push(`SUMMARY:${summary}`);
+      lines.push(`DESCRIPTION:${t.subject} - ${t.phase} - ${t.chapter}`);
+      lines.push('END:VEVENT');
+    });
+  });
+  lines.push('END:VCALENDAR');
+  return lines.join('\r\n');
+}
+
+function downloadICS() {
+  if (!icsContent) return;
+  const blob = new Blob([icsContent], { type: 'text/calendar;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = '備考讀書計畫.ics';
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+async function showModal() {
+  const late = analyzeAll().urgencies.filter(u => u.diff < 0).length;
+  document.getElementById('modal-sub').textContent = late
+    ? `⚠️ 有 ${late} 項小目標已落後`
+    : '今日備考狀態';
+  document.getElementById('modal-body').textContent = '分析中…';
+  document.getElementById('modal').style.display = 'flex';
+
+  if (geminiKey) {
+    try {
+      const text = await callGemini('開 app 了，用 3-5 句話給今日備考提醒。若落後直接說每天至少要讀幾章，考慮四科整體。');
+      document.getElementById('modal-body').textContent = text + `\n\n距考試 ${document.getElementById('d-num').textContent}，整體 ${overall()}%。`;
+      document.getElementById('home-ai').textContent = text;
+      return;
+    } catch {}
+  }
+  const { summary } = analyzeAll();
+  document.getElementById('modal-body').textContent = summary + '\n\n' + `距考試 ${document.getElementById('d-num').textContent}，整體 ${overall()}%。`;
+}
+
+function closeModal() {
+  document.getElementById('modal').style.display = 'none';
+  sessionStorage.setItem('exam-modal-shown', today());
+}
+
+function renderChapters() {
+  renderTabs();
+  renderSummary();
+  renderChs();
+}
+
+function render() {
+  renderCountdown();
+  renderHomeBars();
+  renderHomeDetail();
+  renderChapters();
+  renderGoals();
+  renderAI();
+}
+
+load();
+render();
+renderKeyStatus();
+
+if (sessionStorage.getItem('exam-modal-shown') !== today()) {
+  setTimeout(showModal, 400);
+} else if (geminiKey) {
+  refreshGeminiBriefs();
+}
+</script>
+</body>
+</html>
