@@ -1,0 +1,24 @@
+{
+  "name": "備考追蹤",
+  "short_name": "備考",
+  "description": "電機控制所考研進度追蹤，四科備考、AI 教練、讀書計畫、筆記",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#1A1816",
+  "theme_color": "#1A1816",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

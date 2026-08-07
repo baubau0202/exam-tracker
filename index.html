@@ -5,7 +5,14 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#1A1816">
+<meta name="description" content="考研備考進度追蹤 — 四科進度、AI 教練、讀書計畫、筆記">
 <title>備考追蹤</title>
+<link rel="manifest" href="manifest.json">
+<!-- marked.js for markdown, KaTeX for math -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.10/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.10/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.10/dist/contrib/auto-render.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/marked@12.0.0/marked.min.js"></script>
 <style>
 :root{--bg:#1A1816;--card:#242018;--bd:#2E2A24;--tx:#F0EDE6;--mu:#6B6760;--dim:#3A3630;--accent:#185FA5;--danger:#E24B4A;--ok:#97C459;}
 *{box-sizing:border-box;margin:0;padding:0}
@@ -47,11 +54,12 @@ body{background:#0E0D0C;display:flex;justify-content:center;min-height:100dvh;fo
 .goal-subj{padding:10px 0}
 .goal-subj-name{font-size:11px;color:var(--mu);letter-spacing:.05em;text-transform:uppercase;margin-bottom:8px;font-weight:600}
 .goal-phases{display:flex;gap:5px}
-.gphase{flex:1;background:var(--dim);border-radius:8px;padding:8px;text-align:center;cursor:pointer;transition:background .15s}
+.gphase{flex:1;background:var(--dim);border-radius:8px;padding:8px;text-align:center;cursor:pointer;transition:background .15s;position:relative}
 .gphase:active{background:#4A4540}
 .gphase-label{font-size:10px;color:var(--mu);margin-bottom:3px}
 .gphase-date{font-size:12px;font-weight:500}
 .gphase-status{font-size:9px;margin-top:2px}
+.gphase-date-inp{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer;border:none;background:transparent}
 .ok{color:var(--ok)}.late{color:var(--danger)}
 .divider{height:.5px;background:var(--bd);margin:8px 0}
 
@@ -97,8 +105,9 @@ body{background:#0E0D0C;display:flex;justify-content:center;min-height:100dvh;fo
 .cal-task::before{content:'· ';color:var(--mu)}
 
 /* Bottom nav */
-.botbar{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:430px;display:flex;gap:4px;padding:8px 10px calc(8px + env(safe-area-inset-bottom));background:var(--bg);border-top:.5px solid var(--bd);z-index:10}
-.bbt{flex:1;padding:9px 2px;border-radius:10px;border:1px solid transparent;background:transparent;color:var(--mu);font-size:10px;font-weight:500;cursor:pointer;transition:all .15s;text-align:center;line-height:1.3}
+.botbar{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:430px;display:flex;gap:4px;padding:8px 10px calc(8px + env(safe-area-inset-bottom));background:var(--bg);border-top:.5px solid var(--bd);z-index:10;overflow-x:auto;scrollbar-width:none}
+.botbar::-webkit-scrollbar{display:none}
+.bbt{flex:0 0 auto;min-width:52px;padding:9px 2px;border-radius:10px;border:1px solid transparent;background:transparent;color:var(--mu);font-size:10px;font-weight:500;cursor:pointer;transition:all .15s;text-align:center;line-height:1.3}
 .bbt.on{border-color:var(--accent);color:var(--tx);background:rgba(24,95,165,.12)}
 
 /* Modal */
@@ -112,7 +121,6 @@ body{background:#0E0D0C;display:flex;justify-content:center;min-height:100dvh;fo
 
 .view{display:none;flex-direction:column;flex:1}
 .view.on{display:flex}
-
 .section-pad{padding:0 0 12px}
 .empty-hint{text-align:center;padding:40px 20px;color:var(--mu);font-size:13px}
 .msg.loading{opacity:.6;font-style:italic}
@@ -120,6 +128,77 @@ body{background:#0E0D0C;display:flex;justify-content:center;min-height:100dvh;fo
 .key-hint{font-size:10px;color:var(--mu);margin-top:6px;line-height:1.5}
 .key-status{font-size:11px;margin-top:6px}
 .key-ok{color:var(--ok)}.key-miss{color:var(--danger)}
+
+/* ===== NOTES PAGE ===== */
+.notes-subj{margin:10px 14px 0;border-radius:12px;overflow:hidden;border:.5px solid var(--bd)}
+.notes-subj-hdr{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;background:var(--card);cursor:pointer;user-select:none}
+.notes-subj-title{font-size:13px;font-weight:600}
+.notes-subj-meta{font-size:10px;color:var(--mu)}
+.notes-chevron{font-size:12px;color:var(--mu);transition:transform .2s}
+.notes-subj.open .notes-chevron{transform:rotate(180deg)}
+.notes-chapters{display:none;background:#1E1C19;border-top:.5px solid var(--bd)}
+.notes-subj.open .notes-chapters{display:block}
+.notes-ch-row{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:.5px solid var(--bd);cursor:pointer;transition:background .15s}
+.notes-ch-row:last-child{border-bottom:none}
+.notes-ch-row:active{background:var(--dim)}
+.notes-ch-name{font-size:12px;color:#C0BBB3;flex:1}
+.notes-ch-badge{font-size:9px;padding:2px 7px;border-radius:10px;background:var(--dim);color:var(--mu);flex-shrink:0}
+.notes-ch-badge.has-note{background:rgba(24,95,165,.2);color:var(--accent)}
+
+/* Notes full-screen editor modal */
+.note-editor-bg{position:fixed;inset:0;background:var(--bg);z-index:200;display:flex;flex-direction:column;max-width:430px;left:50%;transform:translateX(-50%)}
+.note-editor-hdr{display:flex;align-items:center;gap:10px;padding:14px 14px calc(14px + env(safe-area-inset-top));background:var(--card);border-bottom:.5px solid var(--bd);flex-shrink:0}
+.note-editor-back{background:none;border:none;color:var(--accent);font-size:14px;cursor:pointer;padding:4px 0}
+.note-editor-title{flex:1;font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.note-editor-save{background:var(--accent);border:none;color:#fff;font-size:12px;font-weight:500;border-radius:8px;padding:7px 12px;cursor:pointer}
+.note-tabs{display:flex;padding:8px 14px 0;gap:4px;flex-shrink:0}
+.note-tab{flex:1;padding:8px;border-radius:8px 8px 0 0;border:none;background:transparent;color:var(--mu);font-size:12px;cursor:pointer;border-bottom:2px solid transparent}
+.note-tab.on{color:var(--tx);border-bottom-color:var(--accent)}
+.note-body{flex:1;overflow-y:auto;padding:12px 14px;display:flex;flex-direction:column;gap:10px}
+.note-textarea{width:100%;flex:1;background:var(--card);border:.5px solid var(--bd);border-radius:10px;padding:12px;color:var(--tx);font-size:13px;line-height:1.7;resize:none;outline:none;font-family:-apple-system,'PingFang TC','Noto Sans TC',sans-serif;min-height:240px}
+.note-img-strip{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;flex-shrink:0}
+.note-img-strip::-webkit-scrollbar{display:none}
+.note-img-thumb{position:relative;flex-shrink:0}
+.note-img-thumb img{width:72px;height:72px;object-fit:cover;border-radius:8px;border:.5px solid var(--bd)}
+.note-img-del{position:absolute;top:-5px;right:-5px;width:18px;height:18px;border-radius:50%;background:var(--danger);border:none;color:#fff;font-size:11px;cursor:pointer;display:flex;align-items:center;justify-content:center;line-height:1}
+.note-ai-row{display:flex;gap:6px;flex-shrink:0}
+.note-add-img{padding:9px 12px;border-radius:9px;border:.5px solid var(--bd);background:var(--dim);color:var(--tx);font-size:12px;cursor:pointer;flex-shrink:0}
+#note-img-file{display:none}
+.note-ai-btn{flex:1;padding:9px;border-radius:9px;border:none;background:var(--accent);color:#fff;font-size:12px;font-weight:500;cursor:pointer}
+
+/* Markdown preview — HackMD light theme */
+.md-preview{background:#fff;color:#24292e;border-radius:10px;padding:16px;font-family:-apple-system,'PingFang TC','Noto Sans TC',sans-serif;font-size:14px;line-height:1.8;overflow-x:auto}
+.md-preview h1{font-size:1.6em;border-bottom:2px solid #eaecef;padding-bottom:.4em;margin:1em 0 .6em;color:#1a1a2e}
+.md-preview h2{font-size:1.25em;border-bottom:1px solid #eaecef;padding-bottom:.3em;margin:.9em 0 .5em;color:#1a1a2e}
+.md-preview h3{font-size:1.05em;margin:.7em 0 .4em;color:#1a1a2e}
+.md-preview p{margin:.5em 0}
+.md-preview ul,.md-preview ol{padding-left:1.5em;margin:.4em 0}
+.md-preview li{margin:.2em 0}
+.md-preview code{background:#f6f8fa;padding:.1em .4em;border-radius:4px;font-size:.9em;font-family:'SFMono-Regular',Consolas,monospace}
+.md-preview pre{background:#f6f8fa;padding:12px;border-radius:8px;overflow-x:auto;margin:.6em 0}
+.md-preview pre code{background:none;padding:0}
+.md-preview blockquote{border-left:4px solid #dfe2e5;padding:.3em 1em;color:#6a737d;margin:.5em 0;background:#f9f9f9;border-radius:0 6px 6px 0}
+.md-preview hr{border:none;border-top:1px solid #eaecef;margin:1em 0}
+.md-preview strong{font-weight:700}
+.md-preview em{font-style:italic}
+.md-preview img{max-width:100%;border-radius:6px;margin:.4em 0}
+.md-preview table{border-collapse:collapse;width:100%;margin:.6em 0;font-size:.9em}
+.md-preview th,.md-preview td{border:1px solid #dfe2e5;padding:6px 12px}
+.md-preview th{background:#f6f8fa;font-weight:600}
+.md-preview .katex{font-size:1em}
+.md-preview .katex-display{overflow-x:auto;overflow-y:hidden;padding:.3em 0}
+
+/* TOC inside notes preview */
+.note-toc{background:#f6f8fa;border-radius:8px;padding:10px 14px;margin-bottom:12px;font-size:12px}
+.note-toc-title{font-weight:600;margin-bottom:6px;color:#1a1a2e;font-size:11px;text-transform:uppercase;letter-spacing:.05em}
+.note-toc a{display:block;color:var(--accent);text-decoration:none;padding:2px 0;line-height:1.5}
+.note-toc a:hover{text-decoration:underline}
+.note-toc .toc-h2{padding-left:12px}
+.note-toc .toc-h3{padding-left:24px}
+
+/* Preview images in md-preview */
+.preview-imgs{display:flex;gap:8px;flex-wrap:wrap;margin:.5em 0}
+.preview-imgs img{max-width:calc(50% - 4px);border-radius:6px;border:1px solid #eaecef}
 </style>
 </head>
 <body>
@@ -185,7 +264,7 @@ body{background:#0E0D0C;display:flex;justify-content:center;min-height:100dvh;fo
       <div class="card-title" style="margin-bottom:4px">AI 模型</div>
       <select class="inp" id="gemini-model" style="width:100%" onchange="saveGeminiModel()">
         <option value="gemini-2.5-flash">gemini-2.5-flash（推薦）</option>
-        <option value="gemini-3.1-flash-lite">gemini-3.1-flash-lite</option>
+        <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite</option>
         <option value="gemini-1.5-flash">gemini-1.5-flash（備用）</option>
       </select>
       <div class="key-hint">gemini-2.0-flash 已停用，請改用上方模型。</div>
@@ -200,6 +279,15 @@ body{background:#0E0D0C;display:flex;justify-content:center;min-height:100dvh;fo
   <div class="card">
     <div class="card-title">落後分析</div>
     <div class="ai-msg" id="goals-ai">—</div>
+  </div>
+  <div class="card" style="margin-bottom:10px">
+    <div class="card-title">資料備份</div>
+    <div style="display:flex;gap:6px;margin-top:4px">
+      <button class="ai-btn" style="margin-top:0;flex:1" onclick="exportData()">📤 匯出 JSON</button>
+      <button class="ai-btn" style="margin-top:0;flex:1" onclick="document.getElementById('import-file').click()">📥 匯入 JSON</button>
+    </div>
+    <input type="file" id="import-file" accept=".json" style="display:none" onchange="importData(this)">
+    <div class="key-hint" style="margin-top:6px">匯出後可換裝置繼續使用，匯入會覆蓋現有資料。</div>
   </div>
 </div>
 
@@ -232,7 +320,7 @@ body{background:#0E0D0C;display:flex;justify-content:center;min-height:100dvh;fo
   <div class="card" style="margin-top:14px">
     <div class="card-title">AI 讀書計畫</div>
     <div class="ai-msg" id="cal-summary">按下生成，AI 會依小目標截止日與剩餘章節排定每日任務。</div>
-    <button class="ai-btn primary" onclick="generatePlan()" style="margin-top:10px">生成讀書計畫</button>
+    <button class="ai-btn primary" id="cal-gen-btn" onclick="generatePlan()" style="margin-top:10px">生成讀書計畫</button>
     <button class="ai-btn" onclick="downloadICS()" id="ics-btn" style="margin-top:6px;display:none">📅 下載 .ics 匯入行事曆</button>
   </div>
   <div class="card">
@@ -241,23 +329,63 @@ body{background:#0E0D0C;display:flex;justify-content:center;min-height:100dvh;fo
   </div>
 </div>
 
+<!-- 筆記 -->
+<div class="view" id="view-notes">
+  <div style="padding:14px 14px 6px;font-size:11px;color:var(--mu)">點章節開啟筆記編輯器 · 支援 Markdown + LaTeX 數學公式</div>
+  <div id="notes-list"></div>
+  <div style="height:14px"></div>
+</div>
+
 </div>
 
 <div class="botbar">
   <button class="bbt on" data-v="home" onclick="switchView('home')">首頁</button>
   <button class="bbt" data-v="chapters" onclick="switchView('chapters')">章節</button>
   <button class="bbt" data-v="goals" onclick="switchView('goals')">小目標</button>
-  <button class="bbt" data-v="coach" onclick="switchView('coach')">AI 教練</button>
+  <button class="bbt" data-v="coach" onclick="switchView('coach')">AI教練</button>
   <button class="bbt" data-v="calendar" onclick="switchView('calendar')">行事曆</button>
+  <button class="bbt" data-v="notes" onclick="switchView('notes')">筆記</button>
 </div>
 </div>
 
+<!-- 開 app modal -->
 <div class="modal-bg" id="modal" style="display:none" onclick="if(event.target===this)closeModal()">
   <div class="modal">
     <div class="modal-title">AI 教練提醒</div>
     <div class="modal-sub" id="modal-sub">開啟時自動分析</div>
     <div class="modal-body" id="modal-body"></div>
     <button class="modal-close" onclick="closeModal()">知道了，開始讀書</button>
+  </div>
+</div>
+
+<!-- 筆記編輯器 (full-screen) -->
+<div class="note-editor-bg" id="note-editor" style="display:none">
+  <div class="note-editor-hdr">
+    <button class="note-editor-back" onclick="closeNoteEditor()">← 返回</button>
+    <div class="note-editor-title" id="note-editor-title">筆記</div>
+    <button class="note-editor-save" onclick="saveNoteAndClose()">儲存</button>
+  </div>
+  <div class="note-tabs">
+    <button class="note-tab on" id="ntab-edit" onclick="switchNoteTab('edit')">✏️ 編輯</button>
+    <button class="note-tab" id="ntab-preview" onclick="switchNoteTab('preview')">👁 預覽</button>
+  </div>
+  <div class="note-body" id="note-body">
+    <!-- edit panel -->
+    <div id="note-edit-panel">
+      <div class="note-ai-row">
+        <button class="note-add-img" onclick="document.getElementById('note-img-file').click()">🖼 加圖片</button>
+        <button class="note-ai-btn" onclick="aiOrganizeNote()" id="note-ai-org-btn">✨ AI 整理筆記</button>
+      </div>
+      <input type="file" id="note-img-file" accept="image/*" multiple style="display:none" onchange="addNoteImages(this)">
+      <div class="note-img-strip" id="note-img-strip"></div>
+      <textarea class="note-textarea" id="note-textarea" placeholder="在這裡輸入筆記，可以亂打…&#10;&#10;支援 Markdown：# 標題、**粗體**、`code`&#10;支援 LaTeX：$E=mc^2$、$$\int f\,dx$$&#10;&#10;或按「AI 整理筆記」讓 AI 幫你結構化！"></textarea>
+    </div>
+    <!-- preview panel -->
+    <div id="note-preview-panel" style="display:none">
+      <div id="note-toc-box"></div>
+      <div class="md-preview" id="note-md-preview"></div>
+      <div class="preview-imgs" id="preview-imgs-box"></div>
+    </div>
   </div>
 </div>
 
@@ -298,8 +426,8 @@ const DEFAULT = {
 };
 
 const PHASE = { '看完':1, '讀完':2, '熟透':3 };
-const GEMINI_MODELS = ['gemini-2.5-flash', 'gemini-3.1-flash-lite', 'gemini-1.5-flash'];
-const DEPRECATED_MODELS = ['gemini-2.0-flash', 'gemini-2.0-flash-lite'];
+const GEMINI_MODELS = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-1.5-flash'];
+const DEPRECATED_MODELS = ['gemini-2.0-flash', 'gemini-2.0-flash-lite', 'gemini-3.1-flash-lite'];
 const SYSTEM_PROMPT = `你是嚴格但務實的考研備考教練，協助考生準備電機控制所考試。
 四科：電子學、工程數學、線性代數、自動控制。每章有三階段：看→讀→熟。
 回答用繁體中文，簡短有力，帶壓力感但不說教。具體給數字（每天幾章、剩幾天）。
@@ -309,7 +437,12 @@ let S, goals, prog, examDate, activeS = 'e', studyPlan = null, icsContent = null
 let chatHistory = [];
 let geminiKey = '';
 let geminiModel = 'gemini-2.5-flash';
+// Notes state
+let notes = {}; // { subjectKey: { chapterIndex: { raw, md, images[], updatedAt } } }
+let noteEditorCtx = null; // { k, i }
+let noteCurrentImages = []; // base64 strings for current editor session
 
+// ===== DATA =====
 function load() {
   try {
     const d = JSON.parse(localStorage.getItem('exam-tracker') || '{}');
@@ -323,12 +456,61 @@ function load() {
     prog = {};
     examDate = DEFAULT.examDate;
   }
+  try {
+    notes = JSON.parse(localStorage.getItem('exam-notes') || '{}');
+  } catch { notes = {}; }
   geminiKey = localStorage.getItem('gemini-api-key') || '';
   const savedModel = localStorage.getItem('gemini-model') || 'gemini-2.5-flash';
   geminiModel = DEPRECATED_MODELS.includes(savedModel) ? 'gemini-2.5-flash' : savedModel;
   if (!GEMINI_MODELS.includes(geminiModel)) geminiModel = 'gemini-2.5-flash';
 }
 
+function save() {
+  try { localStorage.setItem('exam-tracker', JSON.stringify({ subjects:S, goals, prog, examDate })); } catch {}
+}
+
+function saveNotes() {
+  try { localStorage.setItem('exam-notes', JSON.stringify(notes)); } catch {}
+}
+
+// ===== EXPORT / IMPORT =====
+function exportData() {
+  const data = {
+    subjects: S, goals, prog, examDate,
+    notes,
+    exportedAt: new Date().toISOString()
+  };
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `備考追蹤_${today()}.json`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+function importData(input) {
+  const file = input.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const d = JSON.parse(e.target.result);
+      if (!confirm('匯入會覆蓋現有所有資料，確定？')) return;
+      S = d.subjects || S;
+      goals = d.goals || goals;
+      prog = d.prog || prog;
+      examDate = d.examDate || examDate;
+      notes = d.notes || notes;
+      save(); saveNotes();
+      render(); renderNotesList();
+      alert('✅ 匯入成功！');
+    } catch { alert('❌ 匯入失敗，請確認檔案格式正確。'); }
+  };
+  reader.readAsText(file);
+  input.value = '';
+}
+
+// ===== GEMINI =====
 function saveGeminiModel() {
   geminiModel = document.getElementById('gemini-model').value;
   localStorage.setItem('gemini-model', geminiModel);
@@ -357,12 +539,8 @@ function renderKeyStatus() {
 }
 
 function formatGeminiError(msg) {
-  if (/quota|exceeded|limit:\s*0/i.test(msg)) {
-    return '此模型配額已用完或已停用。請到小目標頁改用 gemini-2.5-flash，或等明天再試。';
-  }
-  if (/not found|does not exist|deprecated/i.test(msg)) {
-    return '此模型不可用，請改選 gemini-2.5-flash。';
-  }
+  if (/quota|exceeded|limit:\s*0/i.test(msg)) return '此模型配額已用完或已停用。請到小目標頁改用 gemini-2.5-flash，或等明天再試。';
+  if (/not found|does not exist|deprecated/i.test(msg)) return '此模型不可用，請改選 gemini-2.5-flash。';
   return msg;
 }
 
@@ -397,10 +575,13 @@ async function callGeminiOnce(model, userText, opts = {}) {
     });
   }
   contents.push({ role: 'user', parts: [{ text: userText }] });
+  const sysText = opts.systemPrompt !== undefined
+    ? opts.systemPrompt
+    : SYSTEM_PROMPT + '\n\n【目前進度】\n' + buildContext();
   const body = {
-    systemInstruction: { parts: [{ text: SYSTEM_PROMPT + '\n\n【目前進度】\n' + buildContext() }] },
+    ...(sysText ? { systemInstruction: { parts: [{ text: sysText }] } } : {}),
     contents,
-    generationConfig: { temperature: 0.7, maxOutputTokens: 1024 }
+    generationConfig: { temperature: 0.7, maxOutputTokens: opts.maxTokens || 1024 }
   };
   const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   if (!res.ok) {
@@ -436,6 +617,7 @@ async function callGemini(userText, opts = {}) {
   throw lastErr || new Error('Gemini 呼叫失敗');
 }
 
+// ===== UTILS =====
 function addLoadingMsg() {
   const d = document.createElement('div');
   d.className = 'msg ai loading';
@@ -445,37 +627,15 @@ function addLoadingMsg() {
   document.getElementById('chat-msgs').scrollTop = 99999;
   return d;
 }
-
-function removeLoadingMsg() {
-  document.getElementById('ai-loading')?.remove();
-}
-
-async function refreshGeminiBriefs() {
-  if (!geminiKey) return;
-  try {
-    const brief = await callGemini('用 2-4 句話給今日備考提醒，若有落後直接說每天要讀幾章。');
-    document.getElementById('home-ai').textContent = brief;
-    document.getElementById('goals-ai').textContent = brief;
-  } catch {}
-}
-
-function save() {
-  try {
-    localStorage.setItem('exam-tracker', JSON.stringify({ subjects:S, goals, prog, examDate }));
-  } catch {}
-}
-
+function removeLoadingMsg() { document.getElementById('ai-loading')?.remove(); }
 function today() { return new Date().toISOString().slice(0,10); }
-
 function diffDays(d) {
   return Math.ceil((new Date(d + 'T00:00:00') - new Date(today() + 'T00:00:00')) / 86400000);
 }
-
 function getLvl(k, i) {
   const d = (prog[k] || {})[i] || {};
   return d.m ? 3 : d.r ? 2 : d.s ? 1 : 0;
 }
-
 function setLvl(k, i, target) {
   if (!prog[k]) prog[k] = {};
   const cur = getLvl(k, i);
@@ -483,7 +643,6 @@ function setLvl(k, i, target) {
   prog[k][i] = { s: next >= 1, r: next >= 2, m: next >= 3 };
   save(); render();
 }
-
 function getSt(k) {
   let s = 0, r = 0, m = 0;
   S[k].chapters.forEach((_, i) => {
@@ -494,7 +653,6 @@ function getSt(k) {
   });
   return { s, r, m, t: S[k].chapters.length };
 }
-
 function overall() {
   let tot = 0, done = 0;
   Object.keys(S).forEach(k => {
@@ -504,7 +662,6 @@ function overall() {
   });
   return tot ? Math.round(done / tot * 100) : 0;
 }
-
 function phaseDone(k, phase) {
   const st = getSt(k);
   if (phase === '看完') return st.s;
@@ -512,10 +669,10 @@ function phaseDone(k, phase) {
   return st.m;
 }
 
+// ===== ANALYSIS =====
 function analyzeAll() {
   const items = [];
   const urgencies = [];
-
   Object.entries(S).forEach(([k, s]) => {
     const st = getSt(k);
     (goals[k] || []).forEach(g => {
@@ -534,12 +691,8 @@ function analyzeAll() {
       }
     });
   });
-
   urgencies.sort((a, b) => b.urgency - a.urgency);
-  const summary = items.length
-    ? items.join('\n')
-    : '所有小目標都在軌道上，繼續保持節奏！';
-
+  const summary = items.length ? items.join('\n') : '所有小目標都在軌道上，繼續保持節奏！';
   return { summary, urgencies, items };
 }
 
@@ -565,6 +718,7 @@ function fullAnalysisText() {
   return lines.join('\n');
 }
 
+// ===== RENDER HOME =====
 function renderCountdown() {
   const d = diffDays(examDate);
   document.getElementById('d-num').textContent = d >= 0 ? `D-${d}` : `D+${Math.abs(d)}`;
@@ -606,6 +760,7 @@ function renderHomeDetail() {
   c.innerHTML = html;
 }
 
+// ===== RENDER CHAPTERS =====
 function renderTabs() {
   const c = document.getElementById('tabs');
   c.innerHTML = '';
@@ -672,6 +827,7 @@ function deleteChapter(k, i) {
   save(); render();
 }
 
+// ===== RENDER GOALS (inline date picker) =====
 function renderGoals() {
   const c = document.getElementById('goals-content');
   let html = '<div class="card-title" style="margin-bottom:4px">各科截止日（點擊可修改）</div>';
@@ -686,10 +842,11 @@ function renderGoals() {
       const finished = done >= st.t;
       const onTrack = finished || diff >= 0;
       const dateStr = g.d.slice(5).replace('-', '/');
-      html += `<div class="gphase" onclick="editGoalDate('${k}',${gi})">
+      html += `<div class="gphase" style="position:relative">
         <div class="gphase-label">${g.p}</div>
         <div class="gphase-date" style="color:${onTrack ? s.c : 'var(--danger)'}">${dateStr}</div>
         <div class="gphase-status ${onTrack ? 'ok' : 'late'}">${finished ? '完成' : onTrack ? `剩 ${diff} 天` : `超 ${Math.abs(diff)} 天`}</div>
+        <input type="date" class="gphase-date-inp" value="${g.d}" onchange="updateGoalDate('${k}',${gi},this.value)" onclick="this.showPicker&&this.showPicker()">
       </div>`;
     });
     html += `</div></div><div class="divider"></div>`;
@@ -698,9 +855,7 @@ function renderGoals() {
   if (!geminiKey) document.getElementById('goals-ai').textContent = analyzeAll().summary;
 }
 
-function editGoalDate(k, gi) {
-  const cur = goals[k][gi].d;
-  const v = prompt(`設定「${S[k].label} · ${goals[k][gi].p}」截止日`, cur);
+function updateGoalDate(k, gi, v) {
   if (v && /^\d{4}-\d{2}-\d{2}$/.test(v)) {
     goals[k][gi].d = v;
     save(); render();
@@ -711,6 +866,7 @@ function setExamDate(v) {
   if (v) { examDate = v; save(); render(); }
 }
 
+// ===== AI & ANALYSIS =====
 function renderAI() {
   const text = analyzeAll().summary;
   if (!geminiKey) {
@@ -724,13 +880,13 @@ function switchView(v) {
   document.querySelectorAll('.view').forEach(el => el.classList.remove('on'));
   document.getElementById('view-' + v).classList.add('on');
   document.querySelectorAll('.bbt').forEach(el => el.classList.toggle('on', el.dataset.v === v));
+  if (v === 'notes') renderNotesList();
 }
 
 async function doFullAnalysis() {
   const btn = document.getElementById('analysis-btn');
   if (btn) { btn.disabled = true; btn.textContent = '分析中…'; }
   addMsg('user', '完整分析我的進度');
-
   if (geminiKey) {
     addLoadingMsg();
     try {
@@ -764,8 +920,6 @@ function addMsg(role, text) {
 
 function chatReply(q) {
   const { urgencies } = analyzeAll();
-  const ql = q.toLowerCase();
-
   if (/每天|幾章|追上|落後/.test(q)) {
     if (!urgencies.length) return '目前沒有落後項目，維持每天固定讀書節奏就好。';
     const lines = urgencies.map(u =>
@@ -774,7 +928,6 @@ function chatReply(q) {
     const total = urgencies.reduce((s, u) => s + u.perDay, 0);
     return `各科每日最低需求：\n\n${lines.join('\n')}\n\n四科加總約每天 ${total} 章（含不同階段）。建議優先做落後最嚴重的科目。`;
   }
-
   if (/哪科|先衝|優先/.test(q)) {
     if (!urgencies.length) return '四科進度均衡，照計畫走即可。';
     const top = urgencies.slice(0, 3);
@@ -782,20 +935,12 @@ function chatReply(q) {
       `${i + 1}. ${u.label}「${u.phase}」— 每天至少 ${u.perDay} 章${u.diff < 0 ? '（已落後！）' : ''}`
     ).join('\n');
   }
-
-  if (/行事曆|排程|計畫/.test(q)) {
-    return '我已可以幫你排計畫！切到「行事曆」分頁，按「生成讀書計畫」後下載 .ics 檔，就能一鍵匯入手機行事曆。';
-  }
-
+  if (/行事曆|排程|計畫/.test(q)) return '切到「行事曆」分頁，按「生成讀書計畫」後下載 .ics 檔，就能一鍵匯入手機行事曆。';
   if (/整體|評估|進度/.test(q)) return fullAnalysisText();
-
   return fullAnalysisText();
 }
 
-function quickAsk(t) {
-  addMsg('user', t);
-  replyChat(t);
-}
+function quickAsk(t) { addMsg('user', t); replyChat(t); }
 
 async function replyChat(q) {
   if (geminiKey) {
@@ -822,19 +967,68 @@ function sendChat() {
   replyChat(v);
 }
 
-function generatePlan() {
+// ===== CALENDAR (AI + local fallback) =====
+async function generatePlan() {
+  const btn = document.getElementById('cal-gen-btn');
+  btn.disabled = true; btn.textContent = '排程中…';
+  document.getElementById('cal-summary').textContent = '生成中…';
+
+  let usedAI = false;
+  if (geminiKey) {
+    try {
+      const ctx = buildContext();
+      const prompt = `根據以下備考進度，幫我排讀書計畫。
+${ctx}
+
+請輸出嚴格的 JSON 格式（不要有任何其他文字）：
+[{"date":"YYYY-MM-DD","tasks":[{"subject":"科目短名","phase":"看完/讀完/熟透","chapter":"章節名稱"}]}]
+
+規則：
+- 從今天 ${today()} 開始排
+- 每個截止日前必須排完對應章節
+- 每天最多排 6 個任務
+- 同一天可跨科`;
+      const raw = await callGemini(prompt, { systemPrompt: '', maxTokens: 4096 });
+      // try to extract JSON
+      const match = raw.match(/\[[\s\S]*\]/);
+      if (match) {
+        const plan = JSON.parse(match[0]);
+        studyPlan = {};
+        const subjectMap = {};
+        Object.entries(S).forEach(([k, s]) => { subjectMap[s.short] = s; });
+        plan.forEach(day => {
+          if (!day.date || !Array.isArray(day.tasks)) return;
+          day.tasks.forEach(t => {
+            const subj = subjectMap[t.subject] || Object.values(S)[0];
+            if (!studyPlan[day.date]) studyPlan[day.date] = [];
+            studyPlan[day.date].push({ subject: t.subject, phase: t.phase, chapter: t.chapter, color: subj.c });
+          });
+        });
+        usedAI = true;
+      }
+    } catch {}
+  }
+
+  if (!usedAI) generatePlanLocal();
+  else {
+    renderCalPreview();
+    icsContent = buildICS();
+    document.getElementById('ics-btn').style.display = 'block';
+    document.getElementById('cal-summary').textContent =
+      `✨ AI 已排定 ${Object.keys(studyPlan).length} 天的讀書任務。`;
+  }
+  btn.disabled = false; btn.textContent = '重新生成計畫';
+}
+
+function generatePlanLocal() {
   studyPlan = {};
   const start = new Date(today() + 'T00:00:00');
-
   Object.entries(S).forEach(([k, s]) => {
     (goals[k] || []).forEach(g => {
       const lvl = PHASE[g.p];
-      const st = getSt(k);
-      const done = phaseDone(k, g.p);
       const remaining = [];
       s.chapters.forEach((name, i) => { if (getLvl(k, i) < lvl) remaining.push({ name, i }); });
       if (!remaining.length) return;
-
       const end = new Date(g.d + 'T00:00:00');
       const days = Math.max(Math.ceil((end - start) / 86400000), 1);
       const perDay = Math.ceil(remaining.length / days);
@@ -852,12 +1046,11 @@ function generatePlan() {
       }
     });
   });
-
   renderCalPreview();
   icsContent = buildICS();
   document.getElementById('ics-btn').style.display = 'block';
   document.getElementById('cal-summary').textContent =
-    `已排定 ${Object.keys(studyPlan).length} 天的讀書任務，按下方按鈕下載 .ics 匯入手機行事曆。`;
+    `已排定 ${Object.keys(studyPlan).length} 天的讀書任務（本地演算法）。`;
 }
 
 function renderCalPreview() {
@@ -877,23 +1070,18 @@ function renderCalPreview() {
 
 function buildICS() {
   const lines = [
-    'BEGIN:VCALENDAR',
-    'VERSION:2.0',
-    'PRODID:-//ExamTracker//ZH//EN',
-    'CALSCALE:GREGORIAN',
-    'METHOD:PUBLISH',
-    'X-WR-CALNAME:備考讀書計畫'
+    'BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//ExamTracker//ZH//EN',
+    'CALSCALE:GREGORIAN','METHOD:PUBLISH','X-WR-CALNAME:備考讀書計畫'
   ];
   let uid = 0;
   Object.entries(studyPlan || {}).sort().forEach(([ds, tasks]) => {
     tasks.forEach(t => {
       const dt = ds.replace(/-/g, '');
-      const summary = `[${t.subject}] ${t.phase} ${t.chapter}`;
       lines.push('BEGIN:VEVENT');
       lines.push(`UID:exam-${uid++}@tracker`);
       lines.push(`DTSTART;VALUE=DATE:${dt}`);
       lines.push(`DTEND;VALUE=DATE:${dt}`);
-      lines.push(`SUMMARY:${summary}`);
+      lines.push(`SUMMARY:[${t.subject}] ${t.phase} ${t.chapter}`);
       lines.push(`DESCRIPTION:${t.subject} - ${t.phase} - ${t.chapter}`);
       lines.push('END:VEVENT');
     });
@@ -912,24 +1100,29 @@ function downloadICS() {
   URL.revokeObjectURL(a.href);
 }
 
+// ===== MODAL (open app, no duplicate API call) =====
 async function showModal() {
   const late = analyzeAll().urgencies.filter(u => u.diff < 0).length;
   document.getElementById('modal-sub').textContent = late
-    ? `⚠️ 有 ${late} 項小目標已落後`
-    : '今日備考狀態';
+    ? `⚠️ 有 ${late} 項小目標已落後` : '今日備考狀態';
   document.getElementById('modal-body').textContent = '分析中…';
   document.getElementById('modal').style.display = 'flex';
 
   if (geminiKey) {
     try {
       const text = await callGemini('開 app 了，用 3-5 句話給今日備考提醒。若落後直接說每天至少要讀幾章，考慮四科整體。');
-      document.getElementById('modal-body').textContent = text + `\n\n距考試 ${document.getElementById('d-num').textContent}，整體 ${overall()}%。`;
+      const summary = text + `\n\n距考試 ${document.getElementById('d-num').textContent}，整體 ${overall()}%。`;
+      document.getElementById('modal-body').textContent = summary;
+      // reuse result — no extra API call needed
       document.getElementById('home-ai').textContent = text;
+      document.getElementById('goals-ai').textContent = text;
       return;
     } catch {}
   }
   const { summary } = analyzeAll();
-  document.getElementById('modal-body').textContent = summary + '\n\n' + `距考試 ${document.getElementById('d-num').textContent}，整體 ${overall()}%。`;
+  const localText = summary + '\n\n' + `距考試 ${document.getElementById('d-num').textContent}，整體 ${overall()}%。`;
+  document.getElementById('modal-body').textContent = localText;
+  document.getElementById('home-ai').textContent = summary;
 }
 
 function closeModal() {
@@ -937,21 +1130,254 @@ function closeModal() {
   sessionStorage.setItem('exam-modal-shown', today());
 }
 
+// ===== NOTES PAGE =====
+function renderNotesList() {
+  const c = document.getElementById('notes-list');
+  c.innerHTML = '';
+  Object.entries(S).forEach(([k, s]) => {
+    const noteCount = Object.keys(notes[k] || {}).filter(i => {
+      const n = (notes[k] || {})[i];
+      return n && (n.raw || n.md);
+    }).length;
+
+    const div = document.createElement('div');
+    div.className = 'notes-subj';
+    div.innerHTML = `
+      <div class="notes-subj-hdr" onclick="toggleNotesSubj(this)">
+        <div>
+          <div class="notes-subj-title" style="color:${s.c}">${s.label}</div>
+          <div class="notes-subj-meta">${s.chapters.length} 章 · ${noteCount} 篇筆記</div>
+        </div>
+        <span class="notes-chevron">▼</span>
+      </div>
+      <div class="notes-chapters" id="notes-chapters-${k}">
+        ${s.chapters.map((ch, i) => {
+          const n = (notes[k] || {})[i];
+          const hasNote = n && (n.raw || n.md);
+          return `<div class="notes-ch-row" onclick="openNoteEditor('${k}',${i})">
+            <div class="notes-ch-name">${ch}</div>
+            <span class="notes-ch-badge ${hasNote ? 'has-note' : ''}">${hasNote ? '有筆記' : '無筆記'}</span>
+          </div>`;
+        }).join('')}
+      </div>`;
+    c.appendChild(div);
+  });
+}
+
+function toggleNotesSubj(hdr) {
+  const subj = hdr.parentElement;
+  subj.classList.toggle('open');
+}
+
+function openNoteEditor(k, i) {
+  noteEditorCtx = { k, i };
+  const chName = S[k].chapters[i];
+  const subjLabel = S[k].label;
+  document.getElementById('note-editor-title').textContent = `${subjLabel} · ${chName}`;
+
+  const n = (notes[k] || {})[i] || {};
+  document.getElementById('note-textarea').value = n.raw || '';
+  noteCurrentImages = [...(n.images || [])];
+  renderNoteImgStrip();
+  switchNoteTab('edit');
+
+  document.getElementById('note-editor').style.display = 'flex';
+  document.body.style.overflow = 'hidden';
+}
+
+function closeNoteEditor() {
+  document.getElementById('note-editor').style.display = 'none';
+  document.body.style.overflow = '';
+  noteEditorCtx = null;
+  noteCurrentImages = [];
+}
+
+function saveNoteAndClose() {
+  if (!noteEditorCtx) return;
+  const { k, i } = noteEditorCtx;
+  const raw = document.getElementById('note-textarea').value;
+  if (!notes[k]) notes[k] = {};
+  const existing = notes[k][i] || {};
+  notes[k][i] = {
+    raw,
+    md: existing.md || '',  // keep AI-generated md if not regenerated
+    images: [...noteCurrentImages],
+    updatedAt: today()
+  };
+  saveNotes();
+  closeNoteEditor();
+  renderNotesList();
+}
+
+function switchNoteTab(tab) {
+  document.getElementById('ntab-edit').classList.toggle('on', tab === 'edit');
+  document.getElementById('ntab-preview').classList.toggle('on', tab === 'preview');
+  document.getElementById('note-edit-panel').style.display = tab === 'edit' ? 'flex' : 'none';
+  document.getElementById('note-edit-panel').style.flexDirection = 'column';
+  document.getElementById('note-edit-panel').style.gap = '10px';
+  document.getElementById('note-preview-panel').style.display = tab === 'preview' ? 'block' : 'none';
+  if (tab === 'preview') renderNotePreview();
+}
+
+function renderNotePreview() {
+  const { k, i } = noteEditorCtx || {};
+  const raw = document.getElementById('note-textarea').value;
+  const n = notes[k]?.[i] || {};
+  const mdText = n.md || raw; // prefer AI-generated, fallback to raw
+
+  // parse with marked
+  let html = '';
+  if (typeof marked !== 'undefined') {
+    html = marked.parse(mdText);
+  } else {
+    html = '<pre>' + mdText.replace(/</g,'&lt;') + '</pre>';
+  }
+
+  // generate TOC
+  const headings = [...(mdText.matchAll(/^(#{1,3})\s+(.+)$/gm))];
+  let tocHtml = '';
+  if (headings.length > 2) {
+    tocHtml = `<div class="note-toc">
+      <div class="note-toc-title">目錄</div>
+      ${headings.map(m => {
+        const level = m[1].length;
+        const cls = level === 1 ? '' : level === 2 ? 'toc-h2' : 'toc-h3';
+        const anchor = m[2].toLowerCase().replace(/\s+/g,'-').replace(/[^\w\u4e00-\u9fff-]/g,'');
+        return `<a class="${cls}" href="#${anchor}">${m[2]}</a>`;
+      }).join('')}
+    </div>`;
+  }
+
+  document.getElementById('note-toc-box').innerHTML = tocHtml;
+  document.getElementById('note-md-preview').innerHTML = html;
+
+  // render images
+  const imgBox = document.getElementById('preview-imgs-box');
+  if (noteCurrentImages.length) {
+    imgBox.innerHTML = noteCurrentImages.map(src => `<img src="${src}" loading="lazy">`).join('');
+    imgBox.style.display = 'flex';
+  } else {
+    imgBox.innerHTML = '';
+    imgBox.style.display = 'none';
+  }
+
+  // KaTeX auto-render
+  if (typeof renderMathInElement !== 'undefined') {
+    try {
+      renderMathInElement(document.getElementById('note-md-preview'), {
+        delimiters: [
+          { left: '$$', right: '$$', display: true },
+          { left: '$', right: '$', display: false },
+          { left: '\\(', right: '\\)', display: false },
+          { left: '\\[', right: '\\]', display: true }
+        ],
+        throwOnError: false
+      });
+    } catch {}
+  }
+}
+
+function addNoteImages(input) {
+  const files = Array.from(input.files);
+  files.forEach(file => {
+    if (!file.type.startsWith('image/')) return;
+    const reader = new FileReader();
+    reader.onload = e => {
+      // compress image
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        const MAX = 800;
+        let w = img.width, h = img.height;
+        if (w > MAX) { h = h * MAX / w; w = MAX; }
+        if (h > MAX) { w = w * MAX / h; h = MAX; }
+        canvas.width = w; canvas.height = h;
+        canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.75);
+        noteCurrentImages.push(dataUrl);
+        renderNoteImgStrip();
+      };
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+  });
+  input.value = '';
+}
+
+function renderNoteImgStrip() {
+  const strip = document.getElementById('note-img-strip');
+  strip.innerHTML = noteCurrentImages.map((src, idx) => `
+    <div class="note-img-thumb">
+      <img src="${src}" onclick="previewImg(${idx})">
+      <button class="note-img-del" onclick="deleteNoteImg(${idx})">×</button>
+    </div>`).join('');
+}
+
+function deleteNoteImg(idx) {
+  noteCurrentImages.splice(idx, 1);
+  renderNoteImgStrip();
+}
+
+function previewImg(idx) {
+  const w = window.open();
+  w.document.write(`<img src="${noteCurrentImages[idx]}" style="max-width:100%;display:block;margin:auto">`);
+}
+
+async function aiOrganizeNote() {
+  if (!geminiKey) {
+    alert('請先在「小目標」頁設定 Gemini API Key');
+    return;
+  }
+  const raw = document.getElementById('note-textarea').value.trim();
+  if (!raw) { alert('請先輸入筆記內容'); return; }
+
+  const btn = document.getElementById('note-ai-org-btn');
+  btn.disabled = true; btn.textContent = '整理中…';
+
+  const { k, i } = noteEditorCtx;
+  const chName = S[k].chapters[i];
+  const subjLabel = S[k].label;
+
+  try {
+    const prompt = `你是學習筆記整理助理。請將以下${subjLabel}「${chName}」的雜亂筆記整理成結構清晰的 Markdown 格式。
+
+要求：
+1. 使用 # ## ### 建立清晰標題層級
+2. 重要定義用 **粗體** 標記
+3. 數學公式使用 LaTeX（行內用 $...$，區塊用 $$...$$）
+4. 重點用 bullet list 整理
+5. 保留所有原始內容，不要刪減，只整理格式
+6. 只輸出 Markdown，不要有任何說明文字
+
+原始筆記：
+${raw}`;
+
+    const md = await callGemini(prompt, { systemPrompt: '', maxTokens: 2048 });
+    if (!notes[k]) notes[k] = {};
+    if (!notes[k][i]) notes[k][i] = {};
+    notes[k][i].raw = raw;
+    notes[k][i].md = md;
+    notes[k][i].images = [...noteCurrentImages];
+    notes[k][i].updatedAt = today();
+    saveNotes();
+    switchNoteTab('preview');
+  } catch (e) {
+    alert('AI 整理失敗：' + formatGeminiError(e.message));
+  }
+  btn.disabled = false; btn.textContent = '✨ AI 整理筆記';
+}
+
+// ===== RENDER =====
 function renderChapters() {
-  renderTabs();
-  renderSummary();
-  renderChs();
+  renderTabs(); renderSummary(); renderChs();
 }
 
 function render() {
-  renderCountdown();
-  renderHomeBars();
-  renderHomeDetail();
-  renderChapters();
-  renderGoals();
-  renderAI();
+  renderCountdown(); renderHomeBars(); renderHomeDetail();
+  renderChapters(); renderGoals(); renderAI();
 }
 
+// ===== INIT =====
 load();
 render();
 renderKeyStatus();
@@ -959,7 +1385,13 @@ renderKeyStatus();
 if (sessionStorage.getItem('exam-modal-shown') !== today()) {
   setTimeout(showModal, 400);
 } else if (geminiKey) {
-  refreshGeminiBriefs();
+  // brief update from local without extra API call
+  document.getElementById('home-ai').textContent = analyzeAll().summary;
+}
+
+// Register service worker
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 </script>
 </body>
