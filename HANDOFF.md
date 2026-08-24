@@ -95,7 +95,7 @@ exam-tracker/
 - 內建筆記已改為科目通用的 `NOTES_DATA[科目][章節]`，並以唯讀預覽呈現
 - 每節採手機閱讀格式：先決條件、核心性質、計算步驟、比較／圖示、常見陷阱、考前速記
 - 使用 Markdown 表格與 KaTeX，不需額外圖表套件
-- Service Worker cache 已提升為 `exam-tracker-v7`
+- Service Worker cache 已提升為 `exam-tracker-v8`
 
 ---
 

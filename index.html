@@ -182,6 +182,11 @@ body{background:#0E0D0C;display:flex;justify-content:center;min-height:100dvh;fo
 .md-preview strong{font-weight:700}
 .md-preview em{font-style:italic}
 .md-preview img{max-width:100%;border-radius:6px;margin:.4em 0;cursor:zoom-in}
+.figure-zoom{position:fixed;inset:0;z-index:320;background:rgba(0,0,0,.92);overflow:auto;padding:58px 12px 24px;align-items:flex-start;justify-content:center;overscroll-behavior:contain}
+.figure-zoom img{max-width:100%;height:auto;background:#fff;border-radius:8px;cursor:zoom-in;touch-action:pan-x pan-y pinch-zoom}
+.figure-zoom img.full{max-width:none;cursor:zoom-out}
+.figure-zoom-close{position:fixed;top:12px;right:14px;z-index:321;border:0;border-radius:9px;background:var(--accent);color:#fff;padding:8px 13px;font-size:12px;font-weight:600}
+.figure-zoom-hint{position:fixed;top:18px;left:16px;color:#fff;font-size:11px;opacity:.75}
 .md-preview table{border-collapse:collapse;width:100%;margin:.6em 0;font-size:.9em}
 .md-preview th,.md-preview td{border:1px solid #dfe2e5;padding:6px 12px}
 .md-preview th{background:#f6f8fa;font-weight:600}
@@ -392,6 +397,12 @@ body{background:#0E0D0C;display:flex;justify-content:center;min-height:100dvh;fo
       <div class="preview-imgs" id="preview-imgs-box"></div>
     </div>
   </div>
+</div>
+
+<div class="figure-zoom" id="figure-zoom" style="display:none" onclick="closeNoteFigure()">
+  <div class="figure-zoom-hint">點圖片切換原尺寸</div>
+  <button class="figure-zoom-close" onclick="closeNoteFigure()">關閉</button>
+  <img id="figure-zoom-img" alt="放大的筆記圖片" onclick="event.stopPropagation();this.classList.toggle('full')">
 </div>
 
 <script src="notes-l.js"></script>
@@ -1527,7 +1538,7 @@ function renderNotePreview() {
   document.getElementById('note-md-preview').innerHTML = html;
   document.querySelectorAll('#note-md-preview img').forEach(img => {
     img.title = '點一下開啟原尺寸';
-    img.addEventListener('click', () => window.open(img.src, '_blank', 'noopener'));
+    img.addEventListener('click', () => openNoteFigure(img.src, img.alt));
   });
 
   // render images
@@ -1554,6 +1565,21 @@ function renderNotePreview() {
       });
     } catch {}
   }
+}
+
+function openNoteFigure(src, alt = '') {
+  const zoom = document.getElementById('figure-zoom');
+  const img = document.getElementById('figure-zoom-img');
+  img.src = src;
+  img.alt = alt || '放大的筆記圖片';
+  img.classList.remove('full');
+  zoom.style.display = 'flex';
+}
+
+function closeNoteFigure() {
+  const zoom = document.getElementById('figure-zoom');
+  zoom.style.display = 'none';
+  document.getElementById('figure-zoom-img').src = '';
 }
 
 function addNoteImages(input) {
