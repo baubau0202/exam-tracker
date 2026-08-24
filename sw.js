@@ -1,10 +1,21 @@
-const CACHE = 'exam-tracker-v8';
+const CACHE = 'exam-tracker-v9';
 const ASSETS = [
   './',
   './index.html',
-  './notes-l.js',
+  './notes-l.js?v=2',
   './notes-m.js',
   './notes-e.js',
+  './assets/linear/vector-subspace.svg',
+  './assets/linear/span-independence.svg',
+  './assets/linear/basis-coordinates.svg',
+  './assets/linear/four-subspaces.svg',
+  './assets/linear/direct-sum.svg',
+  './assets/linear/linear-map.svg',
+  './assets/linear/eigenspace.svg',
+  './assets/linear/jordan-chain.svg',
+  './assets/linear/projection.svg',
+  './assets/linear/svd.svg',
+  './assets/linear/phase-portrait.svg',
   './assets/electronics/ch01_thevenin_norton.webp',
   './assets/electronics/ch02_device_structure.webp',
   './assets/electronics/ch03_rectifier.webp',

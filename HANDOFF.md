@@ -88,14 +88,16 @@ exam-tracker/
 - 有 Gemini Key 時 Modal 用 AI 分析，否則本地分析
 
 ### 4.7 內建考研筆記
-- `notes-l.js` 已於 2026-08-24 全面重寫，完整對應線代 43 節
+- `notes-l.js` 已於 2026-08-24 再次全面重編：依第 2～4 本掃描筆記第 10～17 章，整併為 33 個手機觀念模組
+- `assets/linear/` 新增 11 張 SVG：子空間、span、基底座標、四大基本空間、直和、核與像、特徵空間、Jordan 鏈、投影、SVD、相圖
+- `index.html` 具舊版 43 節 → 新版 33 模組的保守進度遷移（合併章節採最低完成度）
 - `notes-m.js` 已於 2026-08-24 依三本掃描筆記重寫，完整對應工數 9 章
 - `notes-e.js` 已於 2026-08-24 依電子學上／下冊掃描筆記重寫，完整對應電子學 16 章
 - `assets/electronics/` 收錄 16 張從使用者 PDF 裁切、強化並壓縮的 WebP 電路圖
 - 內建筆記已改為科目通用的 `NOTES_DATA[科目][章節]`，並以唯讀預覽呈現
 - 每節採手機閱讀格式：先決條件、核心性質、計算步驟、比較／圖示、常見陷阱、考前速記
 - 使用 Markdown 表格與 KaTeX，不需額外圖表套件
-- Service Worker cache 已提升為 `exam-tracker-v8`
+- Service Worker cache 已提升為 `exam-tracker-v9`
 
 ---
 

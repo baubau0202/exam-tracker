@@ -405,10 +405,28 @@ body{background:#0E0D0C;display:flex;justify-content:center;min-height:100dvh;fo
   <img id="figure-zoom-img" alt="放大的筆記圖片" onclick="event.stopPropagation();this.classList.toggle('full')">
 </div>
 
-<script src="notes-l.js"></script>
+<script src="notes-l.js?v=2"></script>
 <script src="notes-m.js"></script>
 <script src="notes-e.js"></script>
 <script>
+const LINEAR_CHAPTERS_V2 = [
+  '10-1 矩陣運算與結構', '10-2 反矩陣與可逆條件', '10-3 列運算、REF／RREF 與秩',
+  '10-4 線性方程組與解空間', '10-5 行列式、伴隨與 Cramer 法則',
+  '11-1 向量空間與子空間', '11-2 Span 與線性獨立', '11-3 基底、維度與座標',
+  '11-4 四大基本子空間', '11-5 直和與維度公式',
+  '12-1 線性映射與矩陣表示', '12-2 換基底與相似', '12-3 特徵值、特徵向量與特徵空間',
+  '12-4 對角化與矩陣函數', '12-5 Cayley–Hamilton、極小多項式與應用',
+  '13-1 冪零矩陣與 Jordan 鏈', '13-2 Jordan 標準形', '13-3 正規、么正／正交與譜定理',
+  '13-4 冪等、投影、反射與旋轉',
+  '14-1 二次型與合同變換', '14-2 正定、半正定與 Sylvester 準則',
+  '14-3 特徵值與約束最佳化',
+  '15-1 內積、範數與正交', '15-2 Gram–Schmidt 與正交補',
+  '15-3 正交投影與最小平方', '15-4 幾何變換的矩陣觀點',
+  '16-1 基本矩陣與分解觀念', '16-2 LU／PLU 分解', '16-3 QR 分解',
+  '16-4 SVD 與偽逆', '17-1 向量範數與矩陣範數',
+  '17-2 譜半徑、冪法與離散動態', '17-3 相圖、穩定性與連續動態'
+];
+
 const DEFAULT = {
   examDate: '2027-02-01',
   subjects: {
@@ -424,16 +442,7 @@ const DEFAULT = {
       '第五章 Bessel & Legendre','第六章 廣義 Fourier 級數','第七章 Fourier 分析',
       '第八章 PDE 級數解法','第九章 d\'Alembert Solution'
     ]},
-    l: { label:'線性代數', short:'線代', c:'#3B6D11', chapters:[
-      '1-1 矩陣及矩陣運算', '1-2 反矩陣', '1-3 列基本運算', '1-4 線性方程組', '1-5 可逆矩陣充要條件', '1-6 LU 分解', '1-7 基本行運算',
-      '2-1 二階行列式', '2-2 高階行列式', '2-3 行列式的性質', '2-4 古典伴隨矩陣',
-      '3-1 向量空間', '3-2 子空間', '3-3 生成與線性獨立', '3-4 基底與維度', '3-5 直和',
-      '4-1 線性映射', '4-2 座標化', '4-3 矩陣表示法與換底公式', '4-4 核空間與像集', '4-5 矩陣的秩', '4-6 線性映射的合成與可逆',
-      '5-1 相似性', '5-2 不變子空間', '5-3 特徵根及特徵向量', '5-4 對角化', '5-5 冪等算子與矩陣', '5-6 對角化的應用', '5-7 特徵根的近似解法', '5-8 Markov 鍊',
-      '6-1 冪零算子/矩陣', '6-3 Jordan 型', '6-4 Cayley-Hamilton 定理及其應用', '6-5 Jordan 型的應用', '6-6 極小多項式',
-      '7-1 內積', '7-2 Gram-Schmidt 正交化及 QR 分解', '7-3 正交投影', '7-4 正交補空間',
-      '8-1 伴隨算子', '8-2 正規算子與矩陣', '8-3 么正及正交算子的特性', '8-5 正定及正半定算子與矩陣'
-    ]},
+    l: { label:'線性代數', short:'線代', c:'#3B6D11', chapters:LINEAR_CHAPTERS_V2 },
     c: { label:'自動控制', short:'自控', c:'#534AB7', chapters:[
       'Ch0. 控制系統簡介','Ch1. 古典制學的數學基礎','Ch2. 系統描述','Ch3. 穩定度與靈敏度',
       'Ch4. 時間響應分析','Ch5. 根軌跡','Ch6. 頻率響應分析','Ch7. 頻域穩定分析',
@@ -483,6 +492,7 @@ function load() {
     prog = {};
     examDate = DEFAULT.examDate;
   }
+  migrateLinearChapters();
   try {
     notes = JSON.parse(localStorage.getItem('exam-notes') || '{}');
   } catch { notes = {}; }
@@ -490,6 +500,33 @@ function load() {
   const savedModel = localStorage.getItem('gemini-model') || 'gemini-2.5-flash';
   geminiModel = DEPRECATED_MODELS.includes(savedModel) ? 'gemini-2.5-flash' : savedModel;
   if (!GEMINI_MODELS.includes(geminiModel)) geminiModel = 'gemini-2.5-flash';
+}
+
+function migrateLinearChapters() {
+  if (!S?.l || S.l.chapters.length !== 43 || S.l.chapters[0] !== '1-1 矩陣及矩陣運算') return;
+
+  const oldProg = prog.l || {};
+  // 合併章節採「最低進度」，避免只讀過其中一小節就把整個新模組算完成。
+  const oldGroups = [
+    [0], [1,4], [2,6], [3], [7,8,9,10],
+    [11,12], [13], [14,17,18], [19,20], [15],
+    [16], [17,18,22], [23,24], [25,27], [32,34],
+    [30], [31,33], [39,40,41], [26,37],
+    [42], [42], [24,42], [35], [36,38],
+    [37,38], [41], [], [5], [36], [],
+    [35], [28,29], [24,27]
+  ];
+  const levelOf = d => d?.m ? 3 : d?.r ? 2 : d?.s ? 1 : 0;
+  const newProg = {};
+  oldGroups.forEach((indices, i) => {
+    if (!indices.length) return;
+    const level = Math.min(...indices.map(idx => levelOf(oldProg[idx])));
+    if (level) newProg[i] = { s:true, r:level >= 2, m:level >= 3 };
+  });
+
+  S.l.chapters = [...LINEAR_CHAPTERS_V2];
+  prog.l = newProg;
+  save();
 }
 
 function save() {
@@ -528,6 +565,7 @@ function importData(input) {
       prog = d.prog || prog;
       examDate = d.examDate || examDate;
       notes = d.notes || notes;
+      migrateLinearChapters();
       save(); saveNotes();
       render(); renderNotesList();
       alert('✅ 匯入成功！');
