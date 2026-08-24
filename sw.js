@@ -1,9 +1,9 @@
-const CACHE = 'exam-tracker-v9';
+const CACHE = 'exam-tracker-v10';
 const ASSETS = [
   './',
   './index.html',
   './notes-l.js?v=2',
-  './notes-m.js',
+  './notes-m.js?v=3',
   './notes-e.js',
   './assets/linear/vector-subspace.svg',
   './assets/linear/span-independence.svg',

@@ -406,7 +406,7 @@ body{background:#0E0D0C;display:flex;justify-content:center;min-height:100dvh;fo
 </div>
 
 <script src="notes-l.js?v=2"></script>
-<script src="notes-m.js"></script>
+<script src="notes-m.js?v=3"></script>
 <script src="notes-e.js"></script>
 <script>
 const LINEAR_CHAPTERS_V2 = [
@@ -1541,6 +1541,27 @@ function switchNoteTab(tab) {
   if (tab === 'preview') renderNotePreview();
 }
 
+function parseMarkdownPreservingMath(mdText) {
+  const mathSegments = [];
+  const tokenPrefix = 'KATEXPROTECTEDTOKEN';
+  const protectedText = mdText.replace(
+    /\$\$[\s\S]*?\$\$|\\\[[\s\S]*?\\\]|\\\([\s\S]*?\\\)|\$(?!\$)(?:\\.|[^$\n])+\$/g,
+    segment => {
+      const token = `${tokenPrefix}${mathSegments.length}END`;
+      mathSegments.push(segment);
+      return token;
+    }
+  );
+
+  const parsed = marked.parse(protectedText);
+  return parsed.replace(new RegExp(`${tokenPrefix}(\\d+)END`, 'g'), (_, index) =>
+    mathSegments[Number(index)]
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+  );
+}
+
 function renderNotePreview() {
   const { k, i } = noteEditorCtx || {};
   const raw = document.getElementById('note-textarea').value;
@@ -1552,7 +1573,7 @@ function renderNotePreview() {
   // parse with marked
   let html = '';
   if (typeof marked !== 'undefined') {
-    html = marked.parse(mdText);
+    html = parseMarkdownPreservingMath(mdText);
   } else {
     html = '<pre>' + mdText.replace(/</g,'&lt;') + '</pre>';
   }

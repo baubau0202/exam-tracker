@@ -336,10 +336,10 @@ $$\mathcal L\{f(t)\}=F(s)=\int_0^\infty e^{-st}f(t)\,dt.$$
 
 ### 1. 導數、積分與乘冪
 
-$$\mathcal L\{f'\}=sF-f(0^+),$$
-$$\mathcal L\{f''\}=s^2F-sf(0^+)-f'(0^+),$$
+$$\mathcal{L}[f']=sF-f(0^+),$$
+$$\mathcal{L}[f'']=s^2F-sf(0^+)-f'(0^+),$$
 一般化為
-$$\mathcal L\{f^{(n)}\}=s^nF-s^{n-1}f(0^+)-\cdots-f^{(n-1)}(0^+).$$
+$$\mathcal{L}[f^{(n)}]=s^nF-s^{n-1}f(0^+)-\cdots-f^{(n-1)}(0^+).$$
 
 另外：
 $$\mathcal L\left\{\int_0^t f(\tau)d\tau\right\}=\frac{F(s)}s,$$
@@ -412,7 +412,7 @@ $$\mathcal L\{t^\alpha\}=\frac{\Gamma(\alpha+1)}{s^{\alpha+1}},\qquad \alpha>-1.
 
 ### 常見陷阱
 
-- $\mathcal L\{f'}$ 漏負號或漏初值。
+- $\mathcal{L}[f']$ 漏負號或漏初值。
 - 把 $e^{-as}F(s)$ 反轉成 $u(t-a)f(t)$；正確是 $u(t-a)f(t-a)$。
 - 平方完成時漏掉頻率係數。
 - 初值有跳躍或衝擊時，需明確使用 $0^-$ 或 $0^+$。
