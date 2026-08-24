@@ -1,6 +1,6 @@
 # 備考追蹤 App — 交接文件
 
-> 給 antigravity 接續開發用。最後更新：2026-08-07
+> 給接續開發者使用。最後更新：2026-08-24
 
 ---
 
@@ -81,6 +81,12 @@ exam-tracker/
 ### 4.6 開 app 行為
 - 每日首次開啟彈出 Modal（AI 教練提醒），`sessionStorage['exam-modal-shown']`
 - 有 Gemini Key 時 Modal 用 AI 分析，否則本地分析
+
+### 4.7 線性代數筆記
+- `notes-l.js` 已於 2026-08-24 全面重寫，完整對應線代 43 節
+- 每節採手機閱讀格式：先決條件、核心性質、計算步驟、比較／圖示、常見陷阱、考前速記
+- 使用 Markdown 表格與 KaTeX，不需額外圖表套件
+- Service Worker cache 已提升為 `exam-tracker-v4`
 
 ---
 
