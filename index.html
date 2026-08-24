@@ -181,7 +181,7 @@ body{background:#0E0D0C;display:flex;justify-content:center;min-height:100dvh;fo
 .md-preview hr{border:none;border-top:1px solid #eaecef;margin:1em 0}
 .md-preview strong{font-weight:700}
 .md-preview em{font-style:italic}
-.md-preview img{max-width:100%;border-radius:6px;margin:.4em 0}
+.md-preview img{max-width:100%;border-radius:6px;margin:.4em 0;cursor:zoom-in}
 .md-preview table{border-collapse:collapse;width:100%;margin:.6em 0;font-size:.9em}
 .md-preview th,.md-preview td{border:1px solid #dfe2e5;padding:6px 12px}
 .md-preview th{background:#f6f8fa;font-weight:600}
@@ -396,6 +396,7 @@ body{background:#0E0D0C;display:flex;justify-content:center;min-height:100dvh;fo
 
 <script src="notes-l.js"></script>
 <script src="notes-m.js"></script>
+<script src="notes-e.js"></script>
 <script>
 const DEFAULT = {
   examDate: '2027-02-01',
@@ -1524,6 +1525,10 @@ function renderNotePreview() {
 
   document.getElementById('note-toc-box').innerHTML = tocHtml;
   document.getElementById('note-md-preview').innerHTML = html;
+  document.querySelectorAll('#note-md-preview img').forEach(img => {
+    img.title = '點一下開啟原尺寸';
+    img.addEventListener('click', () => window.open(img.src, '_blank', 'noopener'));
+  });
 
   // render images
   const imgBox = document.getElementById('preview-imgs-box');
