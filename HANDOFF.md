@@ -87,11 +87,13 @@ exam-tracker/
 - 每日首次開啟彈出 Modal（AI 教練提醒），`sessionStorage['exam-modal-shown']`
 - 有 Gemini Key 時 Modal 用 AI 分析，否則本地分析
 
-### 4.7 線性代數筆記
+### 4.7 內建考研筆記
 - `notes-l.js` 已於 2026-08-24 全面重寫，完整對應線代 43 節
+- `notes-m.js` 已於 2026-08-24 依三本掃描筆記重寫，完整對應工數 9 章
+- 內建筆記已改為科目通用的 `NOTES_DATA[科目][章節]`，並以唯讀預覽呈現
 - 每節採手機閱讀格式：先決條件、核心性質、計算步驟、比較／圖示、常見陷阱、考前速記
 - 使用 Markdown 表格與 KaTeX，不需額外圖表套件
-- Service Worker cache 已提升為 `exam-tracker-v5`
+- Service Worker cache 已提升為 `exam-tracker-v6`
 
 ---
 

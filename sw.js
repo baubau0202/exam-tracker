@@ -1,8 +1,9 @@
-const CACHE = 'exam-tracker-v5';
+const CACHE = 'exam-tracker-v6';
 const ASSETS = [
   './',
   './index.html',
   './notes-l.js',
+  './notes-m.js',
   'https://cdn.jsdelivr.net/npm/katex@0.16.10/dist/katex.min.css',
   'https://cdn.jsdelivr.net/npm/katex@0.16.10/dist/katex.min.js',
   'https://cdn.jsdelivr.net/npm/katex@0.16.10/dist/contrib/auto-render.min.js',

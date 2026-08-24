@@ -336,7 +336,7 @@ body{background:#0E0D0C;display:flex;justify-content:center;min-height:100dvh;fo
 
 <!-- 筆記 -->
 <div class="view" id="view-notes">
-  <div style="padding:14px 14px 6px;font-size:11px;color:var(--mu)">點章節開啟筆記編輯器 · 支援 Markdown + LaTeX 數學公式</div>
+  <div style="padding:14px 14px 6px;font-size:11px;color:var(--mu)">點章節開啟筆記 · 自訂內容支援 Markdown + LaTeX 數學公式</div>
   <div id="notes-list"></div>
   <div style="height:14px"></div>
 </div>
@@ -368,7 +368,7 @@ body{background:#0E0D0C;display:flex;justify-content:center;min-height:100dvh;fo
   <div class="note-editor-hdr">
     <button class="note-editor-back" onclick="closeNoteEditor()">← 返回</button>
     <div class="note-editor-title" id="note-editor-title">筆記</div>
-    <button class="note-editor-save" onclick="saveNoteAndClose()">儲存</button>
+    <button class="note-editor-save" id="note-editor-save" onclick="saveNoteAndClose()">儲存</button>
   </div>
   <div class="note-tabs">
     <button class="note-tab on" id="ntab-edit" onclick="switchNoteTab('edit')">✏️ 編輯</button>
@@ -395,6 +395,7 @@ body{background:#0E0D0C;display:flex;justify-content:center;min-height:100dvh;fo
 </div>
 
 <script src="notes-l.js"></script>
+<script src="notes-m.js"></script>
 <script>
 const DEFAULT = {
   examDate: '2027-02-01',
@@ -1389,13 +1390,17 @@ function closeModal() {
 }
 
 // ===== NOTES PAGE =====
+function getStaticNote(k, i) {
+  return window.NOTES_DATA?.[k]?.[i] || '';
+}
+
 function renderNotesList() {
   const c = document.getElementById('notes-list');
   c.innerHTML = '';
   Object.entries(S).forEach(([k, s]) => {
-    const noteCount = Object.keys(notes[k] || {}).filter(i => {
+    const noteCount = s.chapters.filter((_, i) => {
       const n = (notes[k] || {})[i];
-      return n && (n.raw || n.md);
+      return getStaticNote(k, i) || (n && (n.raw || n.md));
     }).length;
 
     const div = document.createElement('div');
@@ -1411,7 +1416,7 @@ function renderNotesList() {
       <div class="notes-chapters" id="notes-chapters-${k}">
         ${s.chapters.map((ch, i) => {
           const n = (notes[k] || {})[i];
-          const hasNote = (k === 'l' && window.NOTES_DATA && window.NOTES_DATA.l && window.NOTES_DATA.l[i]) || (n && (n.raw || n.md));
+          const hasNote = getStaticNote(k, i) || (n && (n.raw || n.md));
           return `<div class="notes-ch-row" onclick="openNoteEditor('${k}',${i})">
             <div class="notes-ch-name">${ch}</div>
             <span class="notes-ch-badge ${hasNote ? 'has-note' : ''}">${hasNote ? '有筆記' : '無筆記'}</span>
@@ -1433,13 +1438,13 @@ function openNoteEditor(k, i) {
   const subjLabel = S[k].label;
   document.getElementById('note-editor-title').textContent = `${subjLabel} · ${chName}`;
 
-  let n = (notes[k] || {})[i] || {};
-  
-  if (k === 'l' && window.NOTES_DATA && window.NOTES_DATA.l && window.NOTES_DATA.l[i]) {
-    n = { md: window.NOTES_DATA.l[i] };
-  }
-
-  document.getElementById('note-textarea').value = n.raw || '';
+  const staticMd = getStaticNote(k, i);
+  let n = staticMd ? { md: staticMd } : ((notes[k] || {})[i] || {});
+  const textarea = document.getElementById('note-textarea');
+  textarea.value = staticMd || n.raw || '';
+  textarea.readOnly = Boolean(staticMd);
+  document.getElementById('ntab-edit').style.display = staticMd ? 'none' : '';
+  document.getElementById('note-editor-save').textContent = staticMd ? '關閉' : '儲存';
   noteCurrentImages = [...(n.images || [])];
   renderNoteImgStrip();
   switchNoteTab('preview'); // Default to preview mode
@@ -1458,7 +1463,7 @@ function closeNoteEditor() {
 function saveNoteAndClose() {
   if (!noteEditorCtx) return;
   const { k, i } = noteEditorCtx;
-  if (k === 'l') {
+  if (getStaticNote(k, i)) {
     closeNoteEditor();
     return;
   }
@@ -1490,9 +1495,8 @@ function renderNotePreview() {
   const { k, i } = noteEditorCtx || {};
   const raw = document.getElementById('note-textarea').value;
   let n = notes[k]?.[i] || {};
-  if (k === 'l' && window.NOTES_DATA && window.NOTES_DATA.l && window.NOTES_DATA.l[i]) {
-    n = { md: window.NOTES_DATA.l[i] };
-  }
+  const staticMd = getStaticNote(k, i);
+  if (staticMd) n = { md: staticMd };
   const mdText = n.md || raw; // prefer AI-generated, fallback to raw
 
   // parse with marked
