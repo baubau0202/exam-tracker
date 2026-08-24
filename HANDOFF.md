@@ -69,12 +69,17 @@ exam-tracker/
 - 落後狀態顯示（剩 X 天 / 超 X 天 / 完成）
 
 ### 4.4 AI 教練（`view-coach`）
-- 完整進度分析（Gemini 或本地 fallback）
+- 完整進度分析（Gemini 或本地教練 v2 fallback）
 - 聊天介面 + 快捷問題按鈕
-- 對話歷史保留最近 10 則傳給 Gemini
+- 對話歷史最多保留最近 16 則，送出時取最近 10 則
+- Gemini 一般輸出上限 4096 tokens，完整分析 6144 tokens
+- 解析所有 response parts；`finishReason=MAX_TOKENS` 時最多自動接續 2 次
+- 2.5 系列預設 thinking budget 512，避免思考 token 吃掉正文
+- 60 秒逾時、回覆期間鎖定輸入，避免重複請求
 
 ### 4.5 行事曆（`view-calendar`）
-- **本地演算法**排讀書計畫（非 Gemini）：依截止日把未完成章節均分到每天
+- 優先由 Gemini 產生 JSON 讀書計畫，失敗時自動切換本地演算法
+- 本地演算法依截止日均分未完成章節；逾期目標使用 7 天恢復週期
 - 計畫預覽（前 30 天）
 - 下載 `.ics` 檔（VEVENT 全日事件）
 
@@ -86,7 +91,7 @@ exam-tracker/
 - `notes-l.js` 已於 2026-08-24 全面重寫，完整對應線代 43 節
 - 每節採手機閱讀格式：先決條件、核心性質、計算步驟、比較／圖示、常見陷阱、考前速記
 - 使用 Markdown 表格與 KaTeX，不需額外圖表套件
-- Service Worker cache 已提升為 `exam-tracker-v4`
+- Service Worker cache 已提升為 `exam-tracker-v5`
 
 ---
 
@@ -128,11 +133,11 @@ goals[subjectKey] = [
 
 ### 模型策略
 ```js
-GEMINI_MODELS = ['gemini-2.5-flash', 'gemini-3.1-flash-lite', 'gemini-1.5-flash']
-DEPRECATED_MODELS = ['gemini-2.0-flash', 'gemini-2.0-flash-lite']  // 2026/6/1 停用
+GEMINI_MODELS = ['gemini-2.5-flash', 'gemini-3.7-flash', 'gemini-3.6-flash', 'gemini-2.5-flash-lite', 'gemini-3.5-flash-lite']
+DEPRECATED_MODELS = ['gemini-1.5-flash', 'gemini-2.0-flash', 'gemini-2.0-flash-lite', 'gemini-3.1-flash-lite']
 ```
 - `callGemini()` 會依序嘗試使用者選的模型 → fallback 其他模型
-- 配額/404 錯誤時 fallback 到 **本地分析**（`analyzeAll()` / `fullAnalysisText()` / `chatReply()`）
+- 配額/404/逾時錯誤時 fallback 到 **本地教練 v2**
 
 ### 已知問題（使用者回報過）
 - `gemini-2.0-flash` quota limit: 0 → 已改預設 2.5-flash
@@ -140,12 +145,15 @@ DEPRECATED_MODELS = ['gemini-2.0-flash', 'gemini-2.0-flash-lite']  // 2026/6/1 �
 
 ---
 
-## 7. 本地分析邏輯（無 AI 時仍可用）
+## 7. 本地教練 v2（無 AI 時仍可用）
 
 - `analyzeAll()`：算每科每階段剩餘章節、天數、每天幾章、緊迫度排序
 - `fullAnalysisText()`：四科整體報告
-- `chatReply(q)`：關鍵字規則回覆（每天幾章、哪科先衝、行事曆、整體評估）
-- `generatePlan()`：本地排程，非 AI
+- `chatReply(q)`：意圖路由（今日任務、七日策略、可用時數、單科診斷、落後、動力與複習法）
+- `getLocalTodayTasks()`：依緊迫度與章節下一階段產生今日任務，單科最多兩項
+- `localSubjectReport()` / `localTimePlan()` / `localWeekPlan()`：動態離線建議
+- 逾期目標改用 7 天恢復週期，不再把所有欠量塞進一天
+- `generatePlan()`：AI 排程入口；`generatePlanLocal()` 為離線 fallback
 
 ---
 

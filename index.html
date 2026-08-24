@@ -265,9 +265,11 @@ body{background:#0E0D0C;display:flex;justify-content:center;min-height:100dvh;fo
       <select class="inp" id="gemini-model" style="width:100%" onchange="saveGeminiModel()">
         <option value="gemini-2.5-flash">gemini-2.5-flash（推薦）</option>
         <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite</option>
-        <option value="gemini-1.5-flash">gemini-1.5-flash（備用）</option>
+        <option value="gemini-3.7-flash">gemini-3.7-flash（新版）</option>
+        <option value="gemini-3.6-flash">gemini-3.6-flash</option>
+        <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite（省額度）</option>
       </select>
-      <div class="key-hint">gemini-2.0-flash 已停用，請改用上方模型。</div>
+      <div class="key-hint">AI 回覆過長時會自動接續；無 Key 或配額用完時改用本地教練引擎。</div>
     </div>
     <div class="key-status" id="key-status"></div>
   </div>
@@ -295,6 +297,7 @@ body{background:#0E0D0C;display:flex;justify-content:center;min-height:100dvh;fo
 <div class="view" id="view-coach">
   <div class="card" style="margin-top:14px">
     <div class="card-title">進度分析</div>
+    <div class="key-hint" id="coach-engine" style="margin:0 0 8px">—</div>
     <div class="ai-msg" id="coach-analysis">—</div>
     <button class="ai-btn primary" id="analysis-btn" onclick="doFullAnalysis()">重新分析進度</button>
   </div>
@@ -303,8 +306,10 @@ body{background:#0E0D0C;display:flex;justify-content:center;min-height:100dvh;fo
       <div class="msg ai">嗨！我已掃過你的進度，有什麼想問的？</div>
     </div>
     <div class="qbtns">
+      <button class="qb" onclick="quickAsk('今天現在該做什麼？')">今天做什麼？</button>
       <button class="qb" onclick="quickAsk('每天要讀幾章才能追上？')">每天要讀幾章？</button>
       <button class="qb" onclick="quickAsk('哪科最需要先衝？')">哪科最需要先衝？</button>
+      <button class="qb" onclick="quickAsk('我有3小時，時間怎麼分？')">3小時怎麼分？</button>
       <button class="qb" onclick="quickAsk('幫我排行事曆計畫')">幫我排行事曆</button>
       <button class="qb" onclick="quickAsk('整體進度評估')">整體進度評估</button>
     </div>
@@ -433,15 +438,17 @@ const DEFAULT = {
 };
 
 const PHASE = { '看完':1, '讀完':2, '熟透':3 };
-const GEMINI_MODELS = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-1.5-flash'];
-const DEPRECATED_MODELS = ['gemini-2.0-flash', 'gemini-2.0-flash-lite', 'gemini-3.1-flash-lite'];
+const GEMINI_MODELS = ['gemini-2.5-flash', 'gemini-3.7-flash', 'gemini-3.6-flash', 'gemini-2.5-flash-lite', 'gemini-3.5-flash-lite'];
+const DEPRECATED_MODELS = ['gemini-1.5-flash', 'gemini-2.0-flash', 'gemini-2.0-flash-lite', 'gemini-3.1-flash-lite'];
 const SYSTEM_PROMPT = `你是嚴格但務實的考研備考教練，協助考生準備電機控制所考試。
 四科：電子學、工程數學、線性代數、自動控制。每章有三階段：看→讀→熟。
 回答用繁體中文，簡短有力，帶壓力感但不說教。具體給數字（每天幾章、剩幾天）。
-若落後要直接點出，並建議四科整體優先順序。`;
+若落後要直接點出，並建議四科整體優先順序。
+先給結論再解釋；每個條列要寫完整，不要在句子或公式中途停止。`;
 
 let S, goals, prog, examDate, activeS = 'e', studyPlan = null, icsContent = null;
 let chatHistory = [];
+let aiChatBusy = false;
 let geminiKey = '';
 let geminiModel = 'gemini-2.5-flash';
 // Notes state
@@ -538,16 +545,21 @@ function renderKeyStatus() {
   const el = document.getElementById('key-status');
   const sel = document.getElementById('gemini-model');
   if (sel) sel.value = geminiModel;
+  const coachEngine = document.getElementById('coach-engine');
+  if (coachEngine) coachEngine.textContent = geminiKey
+    ? `目前引擎：Gemini ${geminiModel}｜失敗時自動切換離線教練`
+    : '目前引擎：本地教練 v2｜免網路、免 API Key';
   if (!el) return;
   el.className = 'key-status ' + (geminiKey ? 'key-ok' : 'key-miss');
   el.textContent = geminiKey
     ? `✓ 已設定 Gemini（${geminiModel}）`
-    : '尚未設定 API Key，目前使用本地分析';
+    : '尚未設定 API Key，目前使用本地教練（離線）';
 }
 
 function formatGeminiError(msg) {
-  if (/quota|exceeded|limit:\s*0/i.test(msg)) return '此模型配額已用完或已停用。請到小目標頁改用 gemini-2.5-flash，或等明天再試。';
+  if (/quota|exceeded|limit:\s*0/i.test(msg)) return '此模型配額已用完。已切換成本地教練；也可到小目標頁改用其他模型。';
   if (/not found|does not exist|deprecated/i.test(msg)) return '此模型不可用，請改選 gemini-2.5-flash。';
+  if (/逾時|timeout|aborted/i.test(msg)) return 'AI 等候逾時，已切換成本地教練。請稍後重試。';
   return msg;
 }
 
@@ -560,14 +572,14 @@ function buildContext() {
       const done = phaseDone(k, g.p);
       const rem = st.t - done;
       const dd = diffDays(g.d);
-      lines.push(`  ${g.p} 截止 ${g.d}，剩${dd}天，未完成${rem}章`);
+      lines.push(`  ${g.p} 截止 ${g.d}，${dd < 0 ? `已超期${Math.abs(dd)}天` : `剩${dd}天`}，未完成${rem}章`);
     });
   });
   const { urgencies } = analyzeAll();
   if (urgencies.length) {
     lines.push('\n緊迫度排序：');
     urgencies.slice(0, 6).forEach((u, i) => {
-      lines.push(`${i + 1}. ${u.label}${u.phase}：剩${u.rem}章/${Math.max(u.diff,1)}天，每天${u.perDay}章`);
+      lines.push(`${i + 1}. ${u.label}${u.phase}：剩${u.rem}章/${u.diff < 0 ? `建議${u.planDays}天追趕` : `${u.planDays}天`}，每天${u.perDay}章`);
     });
   }
   return lines.join('\n');
@@ -585,22 +597,76 @@ async function callGeminiOnce(model, userText, opts = {}) {
   const sysText = opts.systemPrompt !== undefined
     ? opts.systemPrompt
     : SYSTEM_PROMPT + '\n\n【目前進度】\n' + buildContext();
-  const body = {
-    ...(sysText ? { systemInstruction: { parts: [{ text: sysText }] } } : {}),
-    contents,
-    generationConfig: { temperature: 0.7, maxOutputTokens: opts.maxTokens || 1024 }
-  };
-  const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    const e = new Error(err.error?.message || `API 錯誤 ${res.status}`);
-    e.model = model;
-    throw e;
+  const maxOutputTokens = opts.maxTokens || 4096;
+  const maxContinuations = opts.maxContinuations ?? 2;
+  let fullText = '';
+  let continuationCount = 0;
+
+  while (true) {
+    const generationConfig = { temperature: opts.temperature ?? 0.65, maxOutputTokens };
+    if (opts.responseMimeType) generationConfig.responseMimeType = opts.responseMimeType;
+    // 2.5 Flash 的 thinking tokens 會占用輸出預算；限制思考量，保留足夠空間給正文。
+    if (model.startsWith('gemini-2.5')) {
+      generationConfig.thinkingConfig = { thinkingBudget: opts.thinkingBudget ?? 512 };
+    }
+    const body = {
+      ...(sysText ? { systemInstruction: { parts: [{ text: sysText }] } } : {}),
+      contents,
+      generationConfig
+    };
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), opts.timeoutMs || 60000);
+    let res;
+    try {
+      res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+        signal: controller.signal
+      });
+    } catch (e) {
+      if (e.name === 'AbortError') throw new Error('AI 回覆逾時');
+      throw e;
+    } finally {
+      clearTimeout(timeoutId);
+    }
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      const e = new Error(err.error?.message || `API 錯誤 ${res.status}`);
+      e.model = model;
+      throw e;
+    }
+
+    const data = await res.json();
+    const candidate = data.candidates?.[0];
+    const chunk = (candidate?.content?.parts || [])
+      .map(part => typeof part.text === 'string' ? part.text : '')
+      .join('')
+      .trim();
+    const finishReason = candidate?.finishReason || 'STOP';
+    if (chunk) fullText += (fullText ? '\n' : '') + chunk;
+
+    if (finishReason === 'MAX_TOKENS' && chunk && continuationCount < maxContinuations) {
+      continuationCount++;
+      if (typeof opts.onContinuation === 'function') opts.onContinuation(continuationCount);
+      contents.push(
+        { role: 'model', parts: [{ text: chunk }] },
+        { role: 'user', parts: [{ text: '你的上一段因輸出長度中斷。請直接從中斷處接續完成，不要重複前文，也不要重新下標題。' }] }
+      );
+      continue;
+    }
+
+    if (!fullText) {
+      const blocked = data.promptFeedback?.blockReason || finishReason;
+      throw new Error(`AI 無回應（${blocked}）`);
+    }
+    if (finishReason === 'MAX_TOKENS') {
+      fullText += '\n\n⚠️ 回覆內容仍超過長度上限，請縮小問題範圍後再問。';
+    } else if (!['STOP', 'FINISH_REASON_UNSPECIFIED'].includes(finishReason)) {
+      fullText += `\n\n⚠️ AI 提前停止（${finishReason}）。`;
+    }
+    return fullText.trim();
   }
-  const data = await res.json();
-  const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
-  if (!text) throw new Error('AI 無回應');
-  return text.trim();
 }
 
 async function callGemini(userText, opts = {}) {
@@ -633,6 +699,10 @@ function addLoadingMsg() {
   document.getElementById('chat-msgs').appendChild(d);
   document.getElementById('chat-msgs').scrollTop = 99999;
   return d;
+}
+function updateLoadingMsg(text) {
+  const el = document.getElementById('ai-loading');
+  if (el) el.textContent = text;
 }
 function removeLoadingMsg() { document.getElementById('ai-loading')?.remove(); }
 function today() { return new Date().toISOString().slice(0,10); }
@@ -687,13 +757,14 @@ function analyzeAll() {
       const done = phaseDone(k, g.p);
       const rem = st.t - done;
       if (rem <= 0) return;
-      const days = Math.max(diff, 1);
+      // 截止日已過時，用 7 天恢復週期，避免把全部欠量塞到同一天。
+      const days = diff < 0 ? 7 : Math.max(diff, 1);
       const perDay = Math.ceil(rem / days);
-      const urgency = rem / days;
-      urgencies.push({ k, short: s.short, label: s.label, phase: g.p, rem, diff, perDay, urgency, done, total: st.t });
+      const urgency = (rem / days) * (diff < 0 ? 2 + Math.min(Math.abs(diff) / 30, 2) : 1);
+      urgencies.push({ k, short: s.short, label: s.label, phase: g.p, rem, diff, planDays:days, perDay, urgency, done, total: st.t });
       if (diff <= 14 || diff < 0) {
         items.push(diff < 0
-          ? `${s.short}「${g.p}」已超期 ${Math.abs(diff)} 天，剩 ${rem} 章 → 每天至少 ${perDay} 章`
+          ? `${s.short}「${g.p}」已超期 ${Math.abs(diff)} 天，剩 ${rem} 章 → 建議用 7 天追趕，每天 ${perDay} 章`
           : `${s.short}「${g.p}」剩 ${diff} 天、${rem} 章 → 每天至少 ${perDay} 章`);
       }
     });
@@ -722,6 +793,122 @@ function fullAnalysisText() {
   }
   const dLeft = diffDays(examDate);
   lines.push(`\n距考試 D-${dLeft}，整體完成 ${overall()}%。`);
+  return lines.join('\n');
+}
+
+function getSubjectSnapshot(k) {
+  const s = S[k];
+  const st = getSt(k);
+  const done = st.s + st.r + st.m;
+  const pct = st.t ? Math.round(done / (st.t * 3) * 100) : 0;
+  const phases = [
+    { label:'看', done:st.s, rem:st.t-st.s },
+    { label:'讀', done:st.r, rem:st.t-st.r },
+    { label:'熟', done:st.m, rem:st.t-st.m }
+  ];
+  const next = phases.find(p => p.rem > 0) || { label:'完成', done:st.t, rem:0 };
+  const urgent = analyzeAll().urgencies.filter(u => u.k === k)[0] || null;
+  return { k, s, st, done, pct, phases, next, urgent };
+}
+
+function localRiskText(u) {
+  if (!u) return '目前沒有未完成的小目標';
+  if (u.diff < 0) return `🔴 已超期 ${Math.abs(u.diff)} 天`;
+  if (u.diff <= 3) return `🔴 只剩 ${u.diff} 天`;
+  if (u.diff <= 7) return `🟠 剩 ${u.diff} 天`;
+  if (u.diff <= 14) return `🟡 剩 ${u.diff} 天`;
+  return `🟢 剩 ${u.diff} 天`;
+}
+
+function localSubjectReport(k) {
+  const x = getSubjectSnapshot(k);
+  const lines = [
+    `📘 ${x.s.label}單科診斷`,
+    '',
+    `完成度 ${x.pct}%｜看 ${x.st.s}/${x.st.t}・讀 ${x.st.r}/${x.st.t}・熟 ${x.st.m}/${x.st.t}`,
+    `目前瓶頸：${x.next.label}${x.next.rem ? `還差 ${x.next.rem} 章` : '，三階段都完成'}`
+  ];
+  if (x.urgent) {
+    lines.push(`最急目標：${x.urgent.phase}｜${localRiskText(x.urgent)}｜每天至少 ${x.urgent.perDay} 章`);
+  }
+  const tasks = getLocalTodayTasks(6).filter(t => t.k === k).slice(0, 3);
+  if (tasks.length) {
+    lines.push('', '今天先做：', ...tasks.map((t, i) => `${i + 1}. ${t.action}「${t.chapter}」`));
+  } else if (x.next.rem === 0) {
+    lines.push('', '✅ 本科三階段皆完成，改做題目與錯題回顧。');
+  }
+  return lines.join('\n');
+}
+
+function getLocalTodayTasks(limit = 5) {
+  const { urgencies } = analyzeAll();
+  const actionByLvl = { 1:'看', 2:'讀', 3:'熟' };
+  const tasks = [];
+  const seen = new Set();
+  const perSubject = {};
+  const ordered = urgencies.length ? urgencies : Object.keys(S).map(k => ({ k, urgency:0, diff:99, phase:'熟透' }));
+
+  ordered.forEach(u => {
+    if (tasks.length >= limit) return;
+    const s = S[u.k];
+    const targetLvl = PHASE[u.phase] || 3;
+    for (let i = 0; i < s.chapters.length && tasks.length < limit; i++) {
+      const currentLvl = getLvl(u.k, i);
+      if (currentLvl >= targetLvl || currentLvl >= 3) continue;
+      const nextLvl = currentLvl + 1;
+      const id = `${u.k}-${i}-${nextLvl}`;
+      if (seen.has(id) || (perSubject[u.k] || 0) >= 2) continue;
+      seen.add(id);
+      perSubject[u.k] = (perSubject[u.k] || 0) + 1;
+      tasks.push({
+        k:u.k,
+        subject:s.short,
+        chapter:s.chapters[i],
+        action:actionByLvl[nextLvl],
+        risk:localRiskText(u),
+        score:(u.urgency || 0) + (u.diff < 0 ? 10 : 0)
+      });
+    }
+  });
+  return tasks.slice(0, limit);
+}
+
+function localTodayPlan() {
+  const tasks = getLocalTodayTasks(5);
+  if (!tasks.length) return '✅ 所有章節三階段都完成了。今天改做一回模擬題，並整理錯題。';
+  const lines = ['🎯 今日離線任務', ''];
+  tasks.forEach((t, i) => lines.push(`${i + 1}. ${t.subject}｜${t.action}「${t.chapter}」`));
+  lines.push('', '建議節奏：每項 35–50 分鐘，兩項之間休息 10 分鐘。先完成前 3 項，再視體力追加。');
+  return lines.join('\n');
+}
+
+function localWeekPlan() {
+  const { urgencies } = analyzeAll();
+  const lines = ['🗓 未來七天策略', ''];
+  if (!urgencies.length) {
+    lines.push('目前沒有逾期目標：六天推進新進度，第七天只複習與整理錯題。');
+  } else {
+    const bySubject = {};
+    urgencies.forEach(u => {
+      if (!bySubject[u.k] || u.urgency > bySubject[u.k].urgency) bySubject[u.k] = u;
+    });
+    Object.values(bySubject).sort((a,b) => b.urgency-a.urgency).forEach((u, i) => {
+      lines.push(`${i + 1}. ${u.label}：每天 ${u.perDay} 章，先達成「${u.phase}」｜${localRiskText(u)}`);
+    });
+    lines.push('', '安排：週一至週六照上述最低量；週日不開新章，只補欠量、重做錯題、檢查下週截止日。');
+  }
+  return lines.join('\n');
+}
+
+function localTimePlan(q) {
+  const match = q.match(/(\d+(?:\.\d+)?)\s*(?:小時|hr|h)/i);
+  const hours = Math.min(Math.max(match ? Number(match[1]) : 3, 0.5), 12);
+  const blocks = Math.max(1, Math.floor(hours * 60 / 50));
+  const tasks = getLocalTodayTasks(blocks);
+  const lines = [`⏱ ${hours} 小時讀書配置`, ''];
+  tasks.forEach((t, i) => lines.push(`第 ${i + 1} 段（40+10 分）：${t.subject}｜${t.action}「${t.chapter}」`));
+  if (blocks > tasks.length) lines.push(`剩餘 ${blocks - tasks.length} 段：錯題回顧或計時練習。`);
+  lines.push('', '最後保留 10 分鐘：更新進度、寫下明天第一件任務。');
   return lines.join('\n');
 }
 
@@ -897,7 +1084,10 @@ async function doFullAnalysis() {
   if (geminiKey) {
     addLoadingMsg();
     try {
-      const text = await callGemini('請做完整的四科進度分析：各科現況、是否落後、每天至少要讀幾章、四科整體優先順序。用條列式，具體給數字。');
+      const text = await callGemini(
+        '請做完整的四科進度分析：各科現況、是否落後、每天至少要讀幾章、四科整體優先順序。用條列式，具體給數字，最後列出今天最重要的三個任務。',
+        { maxTokens: 6144, onContinuation: n => updateLoadingMsg(`回覆較長，正在接續第 ${n + 1} 段…`) }
+      );
       removeLoadingMsg();
       document.getElementById('coach-analysis').textContent = text;
       document.getElementById('home-ai').textContent = text.split('\n').slice(0, 3).join('\n');
@@ -907,12 +1097,12 @@ async function doFullAnalysis() {
       removeLoadingMsg();
       const fallback = fullAnalysisText();
       document.getElementById('coach-analysis').textContent = fallback;
-      addMsg('ai', e.message === 'NO_KEY' ? fallback : `${formatGeminiError(e.message)}\n\n【本地分析】\n${fallback}`);
+      addMsg('ai', e.message === 'NO_KEY' ? fallback : `${formatGeminiError(e.message)}\n\n【本地教練】\n${fallback}`);
     }
   } else {
     const text = fullAnalysisText();
     document.getElementById('coach-analysis').textContent = text;
-    setTimeout(() => addMsg('ai', text + '\n\n💡 到小目標頁設定 Gemini API Key 可獲得更智能的分析'), 300);
+    setTimeout(() => addMsg('ai', text + '\n\n💡 這是本地教練 v2；設定 Gemini Key 可進行自由對話。'), 300);
   }
   if (btn) { btn.disabled = false; btn.textContent = '重新分析進度'; }
 }
@@ -927,46 +1117,100 @@ function addMsg(role, text) {
 
 function chatReply(q) {
   const { urgencies } = analyzeAll();
+  const subjectAliases = {
+    '電子學':'e', '電子':'e',
+    '工程數學':'m', '工數':'m',
+    '線性代數':'l', '線代':'l',
+    '自動控制':'c', '自控':'c', '控制':'c'
+  };
+  const subjectKey = Object.entries(subjectAliases).find(([name]) => q.includes(name))?.[1];
+
+  if (/今天|現在|該做|做什麼|今日任務/.test(q)) return localTodayPlan();
+  if (/七天|7天|一週|本週|這週/.test(q)) return localWeekPlan();
+  if (/小時|hr|\d+h\b|時間怎麼分|時間分配/i.test(q)) return localTimePlan(q);
+  if (subjectKey) return localSubjectReport(subjectKey);
+
   if (/每天|幾章|追上|落後/.test(q)) {
     if (!urgencies.length) return '目前沒有落後項目，維持每天固定讀書節奏就好。';
-    const lines = urgencies.map(u =>
-      `${u.label}「${u.phase}」：剩 ${u.rem} 章 / ${Math.max(u.diff, 1)} 天 → 每天 ${u.perDay} 章`
+    const bySubject = {};
+    urgencies.forEach(u => {
+      if (!bySubject[u.k] || u.urgency > bySubject[u.k].urgency) bySubject[u.k] = u;
+    });
+    const needs = Object.values(bySubject).sort((a,b) => b.urgency-a.urgency);
+    const lines = needs.map(u =>
+      `${u.label}「${u.phase}」：剩 ${u.rem} 章 / ${u.diff < 0 ? `${u.planDays} 天追趕期` : `${u.planDays} 天`} → 每天 ${u.perDay} 章`
     );
-    const total = urgencies.reduce((s, u) => s + u.perDay, 0);
-    return `各科每日最低需求：\n\n${lines.join('\n')}\n\n四科加總約每天 ${total} 章（含不同階段）。建議優先做落後最嚴重的科目。`;
+    const total = needs.reduce((sum, u) => sum + u.perDay, 0);
+    return `各科每日最低需求（每科取最緊急目標）：\n\n${lines.join('\n')}\n\n四科合計約 ${total} 個章節階段。今天可直接問我「現在該做什麼」。`;
   }
   if (/哪科|先衝|優先/.test(q)) {
     if (!urgencies.length) return '四科進度均衡，照計畫走即可。';
-    const top = urgencies.slice(0, 3);
+    const seen = new Set();
+    const top = urgencies.filter(u => !seen.has(u.k) && seen.add(u.k)).slice(0, 3);
     return '依緊迫度排序：\n\n' + top.map((u, i) =>
-      `${i + 1}. ${u.label}「${u.phase}」— 每天至少 ${u.perDay} 章${u.diff < 0 ? '（已落後！）' : ''}`
+      `${i + 1}. ${u.label}「${u.phase}」— 每天至少 ${u.perDay} 章｜${localRiskText(u)}`
     ).join('\n');
   }
-  if (/行事曆|排程|計畫/.test(q)) return '切到「行事曆」分頁，按「生成讀書計畫」後下載 .ics 檔，就能一鍵匯入手機行事曆。';
+  if (/行事曆|排程|計畫/.test(q)) return localWeekPlan() + '\n\n要建立逐日章節事件：切到「行事曆」→「生成讀書計畫」→ 下載 .ics。';
+  if (/累|沒動力|焦慮|讀不下|想放棄/.test(q)) {
+    const first = getLocalTodayTasks(1)[0];
+    return first
+      ? `先不要追整天進度。現在只做一個 25 分鐘啟動任務：\n\n${first.subject}｜${first.action}「${first.chapter}」\n\n做完就休息 5 分鐘，再決定是否繼續。今天最低標準是「有啟動」，不是一次補完所有落後。`
+      : '今天改做 25 分鐘錯題回顧即可；先維持節奏，不需要硬塞新章。';
+  }
+  if (/考試|倒數|剩幾天|D-/.test(q)) {
+    const d = diffDays(examDate);
+    return `${d >= 0 ? `距考試 D-${d}` : `考試日已過 ${Math.abs(d)} 天`}，整體完成 ${overall()}%。\n\n${localTodayPlan()}`;
+  }
+  if (/複習|錯題|怎麼讀|讀法/.test(q)) {
+    return '建議使用三輪循環：\n\n1. 看：理解定義與公式來源，不追求一次背熟。\n2. 讀：遮住解答，自己重建計算步驟。\n3. 熟：限時做題，錯題隔 1、3、7 天重做。\n\n每次錯題只記「錯因＋正確判斷點」，不要抄整份詳解。';
+  }
   if (/整體|評估|進度/.test(q)) return fullAnalysisText();
-  return fullAnalysisText();
+  return `${fullAnalysisText()}\n\n${localTodayPlan()}\n\n你也可以問：某一科進度、今天做什麼、未來七天、或「我有 3 小時怎麼分」。`;
 }
 
-function quickAsk(t) { addMsg('user', t); replyChat(t); }
+function setChatBusy(busy) {
+  aiChatBusy = busy;
+  const input = document.getElementById('cin');
+  const send = document.querySelector('#view-coach .send');
+  if (input) input.disabled = busy;
+  if (send) { send.disabled = busy; send.textContent = busy ? '回覆中' : '送'; }
+}
+
+function quickAsk(t) {
+  if (aiChatBusy) return;
+  addMsg('user', t);
+  replyChat(t);
+}
 
 async function replyChat(q) {
+  if (aiChatBusy) return;
+  setChatBusy(true);
   if (geminiKey) {
     addLoadingMsg();
     try {
-      const text = await callGemini(q, { history: chatHistory.slice(-10) });
+      const text = await callGemini(q, {
+        history: chatHistory.slice(-10),
+        maxTokens: 4096,
+        onContinuation: n => updateLoadingMsg(`回覆較長，正在接續第 ${n + 1} 段…`)
+      });
       removeLoadingMsg();
       addMsg('ai', text);
       chatHistory.push({ role: 'user', text: q }, { role: 'ai', text });
+      chatHistory = chatHistory.slice(-16);
     } catch (e) {
       removeLoadingMsg();
-      addMsg('ai', e.message === 'NO_KEY' ? chatReply(q) : `${formatGeminiError(e.message)}\n\n【本地分析】\n${chatReply(q)}`);
+      addMsg('ai', e.message === 'NO_KEY' ? chatReply(q) : `${formatGeminiError(e.message)}\n\n【本地教練】\n${chatReply(q)}`);
     }
   } else {
-    setTimeout(() => addMsg('ai', chatReply(q) + '\n\n💡 到小目標頁設定 Gemini API Key'), 300);
+    await new Promise(resolve => setTimeout(resolve, 250));
+    addMsg('ai', chatReply(q) + '\n\n💡 本回覆由本地教練引擎產生；設定 Gemini Key 可進行自由對話。');
   }
+  setChatBusy(false);
 }
 
 function sendChat() {
+  if (aiChatBusy) return;
   const v = document.getElementById('cin').value.trim();
   if (!v) return;
   addMsg('user', v);
@@ -995,7 +1239,13 @@ ${ctx}
 - 每個截止日前必須排完對應章節
 - 每天最多排 6 個任務
 - 同一天可跨科`;
-      const raw = await callGemini(prompt, { systemPrompt: '', maxTokens: 4096 });
+      const raw = await callGemini(prompt, {
+        systemPrompt: '',
+        maxTokens: 8192,
+        temperature: 0.2,
+        responseMimeType: 'application/json',
+        onContinuation: n => { document.getElementById('cal-summary').textContent = `計畫較長，正在接續第 ${n + 1} 段…`; }
+      });
       // try to extract JSON
       const match = raw.match(/\[[\s\S]*\]/);
       if (match) {
@@ -1037,7 +1287,8 @@ function generatePlanLocal() {
       s.chapters.forEach((name, i) => { if (getLvl(k, i) < lvl) remaining.push({ name, i }); });
       if (!remaining.length) return;
       const end = new Date(g.d + 'T00:00:00');
-      const days = Math.max(Math.ceil((end - start) / 86400000), 1);
+      const rawDays = Math.ceil((end - start) / 86400000);
+      const days = rawDays < 1 ? 7 : rawDays;
       const perDay = Math.ceil(remaining.length / days);
       let idx = 0;
       for (let d = 0; d < days && idx < remaining.length; d++) {
@@ -1117,7 +1368,7 @@ async function showModal() {
 
   if (geminiKey) {
     try {
-      const text = await callGemini('開 app 了，用 3-5 句話給今日備考提醒。若落後直接說每天至少要讀幾章，考慮四科整體。');
+      const text = await callGemini('開 app 了，用 3-5 句話給今日備考提醒。若落後直接說每天至少要讀幾章，考慮四科整體。', { maxTokens:1024, thinkingBudget:128, maxContinuations:0 });
       const summary = text + `\n\n距考試 ${document.getElementById('d-num').textContent}，整體 ${overall()}%。`;
       document.getElementById('modal-body').textContent = summary;
       // reuse result — no extra API call needed
@@ -1371,7 +1622,11 @@ async function aiOrganizeNote() {
 原始筆記：
 ${raw}`;
 
-    const md = await callGemini(prompt, { systemPrompt: '', maxTokens: 2048 });
+    const md = await callGemini(prompt, {
+      systemPrompt: '',
+      maxTokens: 6144,
+      onContinuation: n => { btn.textContent = `接續整理第 ${n + 1} 段…`; }
+    });
     if (!notes[k]) notes[k] = {};
     if (!notes[k][i]) notes[k][i] = {};
     notes[k][i].raw = raw;
