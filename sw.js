@@ -1,4 +1,4 @@
-const CACHE = 'exam-tracker-v12';
+const CACHE = 'exam-tracker-v13';
 const ASSETS = [
   './',
   './index.html',
@@ -21,7 +21,7 @@ const ASSETS = [
   './assets/electronics/ch03_rectifier.webp',
   './assets/electronics/ch04_bjt_amplifier.webp',
   './assets/electronics/ch05_fet_amplifier.webp',
-  './assets/electronics/ch05_mosfet_regions_visual.png',
+  './assets/electronics/ch05_mosfet_types_visual.png',
   './assets/electronics/ch06_differential_pair.webp',
   './assets/electronics/ch07_ic_amplifier.webp',
   './assets/electronics/ch08_frequency_response.webp',
